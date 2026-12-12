@@ -1,0 +1,13 @@
+[Unit]
+Description=a2dp-usb-bridge first boot setup (Wi-Fi / hostname)
+After=NetworkManager.service
+Before=a2dp-usb-bridge.service
+ConditionPathExists=!/var/lib/a2dp-usb-bridge/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/a2dp-firstboot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

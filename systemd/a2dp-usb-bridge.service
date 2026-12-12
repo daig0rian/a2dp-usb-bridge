@@ -1,0 +1,17 @@
+[Unit]
+Description=a2dp-usb-bridge UI / mode manager
+After=network-online.target bluetooth.service bluealsa.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/a2dp-usb-bridge
+ExecStart=/usr/bin/python3 /opt/a2dp-usb-bridge/main.py
+Restart=on-failure
+RestartSec=3
+# GPIO/SPI access; runs as root to keep it simple on a single-purpose
+# appliance (also needs the system D-Bus for BlueZ).
+User=root
+
+[Install]
+WantedBy=multi-user.target

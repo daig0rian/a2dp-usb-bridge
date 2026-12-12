@@ -5,9 +5,10 @@
 // tray, the Pi, a spacer, the HAT and self-tap into posts in the cover:
 //
 //   tray    Pi Zero on standoffs, openings for mini-HDMI, micro-USB
-//           (data/OTG for the USB DAC + power) and the microSD card
-//   cover   LCD window, joystick hole, 3 key holes; an inner lip slides
-//           into the tray so the seam hides small height differences
+//           (data/OTG for the USB DAC + power) and the microSD card; a
+//           tongue on its rim fits a rebate inside the cover
+//   cover   LCD window, joystick hole, 3 key holes; the HAT sits inside
+//           it, so nothing in it is narrower than the HAT
 //   keys    3 plungers (flange inside the cover, press the HAT keys)
 //   joycap  cap that pushes onto the joystick's 2 mm square stem
 //   spacers 4 tubes between Pi and HAT (header stack height)
@@ -24,13 +25,14 @@
 //   assembly | exploded | section | tray | cover | keys | joycap |
 //   spacers | fit_test | plate | check
 // "plate" = every printable part laid out together (preview image only).
-// "check" = intersection of the printed parts with the board models;
-//           it must render empty.
+// "check" = intersection of the printed parts with the board models, and
+//           of the shells with the paths the boards take going in (HAT up
+//           into the cover, Pi down into the tray); it must render empty.
 
 part = "assembly";
 
 /* ---------- print fit ---------- */
-clr        = 0.3;   // sliding clearance (lip, key holes)
+clr        = 0.3;   // sliding clearance (key holes)
 wall       = 2.0;   // shell wall (~4 perimeters with a 0.4 mm nozzle)
 board_gap  = 0.5;   // board edge -> wall inner face
 $fn        = 64;
@@ -58,13 +60,18 @@ standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
 seam_below_hat = 3.0;  // tray top (the seam) this far below the HAT PCB
 seam_gap   = 0.2;   // nominal gap so the cover clamps the HAT, not the tray
+// The seam: the inner part of the tray wall carries on above the seam as a
+// tongue and fits a rebate in the cover's wall. The tongue's inner face is
+// the wall's, so the boards pass it; the cover is the part that gets the
+// thinner wall, outside the HAT.
+lip_h      = 2.5;   // tongue height above the seam
+lip_t      = 0.85;  // tongue thickness
+lip_clr    = 0.25;  // tongue -> rebate clearance
 floor_vents = true;
 
 /* ---------- cover (from the PiSugar 1.3" LCD cap) ---------- */
 top_above_hat = 6.3;   // cover top surface above the HAT PCB top
 plate_t       = 1.6;
-lip_h         = 2.5;   // inner lip that slides into the tray
-lip_t         = 0.8;
 post_d        = 4.5;
 post_hole_d   = 2.2;   // M2.5 self-tapping into PLA/PETG
 post_skin     = 0.8;   // plastic left above the screw hole
@@ -148,9 +155,9 @@ module rrect(p0, p1, r, z0, z1) {
             translate(p0) square(p1 - p0);
 }
 
-/* ================= port openings (shared by tray and cover lip) ======== */
+/* ================= port openings ================= */
 module y_port(xc, zc, w, h) {
-    // through the y-min wall and the cover lip behind it
+    // through the y-min wall
     translate([xc - w / 2, out0[1] - 1, zc - h / 2])
         cube([w, -out0[1] + 1 + 1.5, h]);
 }
@@ -173,6 +180,12 @@ module tray() {
             }
             for (h = holes) translate([h[0], h[1], floor_t - 0.01])
                 cylinder(d = standoff_d, h = standoff_h + 0.01);
+            // tongue: inner part of the wall, carried on above the seam
+            difference() {
+                rrect(in0 - [lip_t, lip_t], in1 + [lip_t, lip_t], r_in + lip_t,
+                      seam_z - 0.01, seam_z + lip_h);
+                rrect(in0, in1, r_in, seam_z - 1, seam_z + lip_h + 1);
+            }
         }
         for (h = holes) {
             translate([h[0], h[1], -1]) cylinder(d = screw_d, h = pi_z + 2);
@@ -197,37 +210,26 @@ module window_cut() {
     }
 }
 
-// The lip is the inner part of the cover wall carried on below the seam:
-// the wall is thickened inwards to the lip's inner face just above the
-// seam, then a 45 deg chamfer leads back to the normal inner face (no
-// overhang when the cover prints top-down). All of it stays below the HAT.
-lip_in = clr + lip_t;
-lip_ch_z = cover_z0 + 0.5 + lip_in;   // where the chamfer meets the inner face
-assert(lip_ch_z < hat_z - 0.5, "cover lip chamfer reaches the HAT: raise seam_below_hat");
+// Inside: the boards' room (never narrower than the HAT, which goes in
+// from the open end), plus the rebate for the tray's tongue. Printed
+// top-down, the wall only gets thinner at the rebate's step, so nothing
+// overhangs.
+rebate_t   = lip_t + lip_clr;
+rebate_top = seam_z + lip_h + 0.3;        // the tongue never bottoms out
+assert(wall - rebate_t >= 0.8, "cover wall below the rebate too thin: thicken wall or thin the tongue");
+assert(rebate_top < hat_top, "rebate reaches the screw posts: lower lip_h");
 
 module cover_cavity() {
-    l0 = in0 + [lip_in, lip_in];
-    l1 = in1 - [lip_in, lip_in];
-    rrect(in0, in1, r_in, lip_ch_z - 0.01, under_z);
-    rrect(l0, l1, r_in - lip_in, cover_z0 - lip_h - 1, cover_z0 + 0.5);
-    // hull of two thin slices only: a hull with the whole box above
-    // would slant the lip's inner face
-    hull() {
-        rrect(l0, l1, r_in - lip_in, cover_z0 + 0.49, cover_z0 + 0.5);
-        rrect(in0, in1, r_in, lip_ch_z - 0.01, lip_ch_z);
-    }
+    rrect(in0, in1, r_in, cover_z0 - 1, under_z);
+    rrect(in0 - [rebate_t, rebate_t], in1 + [rebate_t, rebate_t], r_in + rebate_t,
+          cover_z0 - 1, rebate_top);
 }
 
 module cover() {
     difference() {
         union() {
             difference() {
-                union() {
-                    rrect(out0, out1, r_out, cover_z0, top_z);
-                    // lip into the tray
-                    rrect(in0 + [clr, clr], in1 - [clr, clr], r_in - clr,
-                          cover_z0 - lip_h, cover_z0 + 0.01);
-                }
+                rrect(out0, out1, r_out, cover_z0, top_z);
                 cover_cavity();
             }
             // screw posts down onto the HAT
@@ -245,7 +247,6 @@ module cover() {
                 cube([key_hole[0], key_hole[1], plate_t + 2]);
         for (h = holes) translate([h[0], h[1], hat_top - 1])
             cylinder(d = post_hole_d, h = top_z - post_skin - hat_top + 1);
-        ports();
     }
 }
 
@@ -399,6 +400,10 @@ else if (part == "check")    {
                                  }
                                  // loose parts against the boards
                                  intersection() { small_parts(); boards(); }
+                                 // the HAT goes into the cover from its open end
+                                 intersection() { cover(); ref_pcb(hat_h, cover_z0 - 5, hat_top); }
+                                 // the Pi goes into the tray from the top
+                                 intersection() { tray(); ref_pcb(pcb_h, pi_z, seam_z + lip_h + 5); }
                              }
 
 module small_parts() {

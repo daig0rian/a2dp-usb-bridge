@@ -9,8 +9,9 @@ cd "$(dirname "$0")"
 SCAD=a2dp_case.scad
 mkdir -p stl images
 
-# Interference check: the printed parts must not overlap the board models,
-# i.e. part="check" must come out empty (then OpenSCAD writes no file).
+# Interference check: the printed parts must not overlap the board models
+# or block the way the boards go in, i.e. part="check" must come out empty
+# (then OpenSCAD writes no file).
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 openscad -o "$tmp/check.stl" -D 'part="check"' "$SCAD" >"$tmp/check.log" 2>&1 || true
 if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.log"; then
@@ -19,7 +20,7 @@ if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.
     tail -5 "$tmp/check.log" >&2
     exit 1
 fi
-echo "check: OK (no overlap with the board models)"
+echo "check: OK (no overlap with the boards or the paths they go in by)"
 
 for p in tray cover keys joycap spacers fit_test; do
     echo "== $p"

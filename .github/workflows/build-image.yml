@@ -1,0 +1,74 @@
+name: Build SD card image
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # attach image to releases on tags
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+
+      - name: Checkout pi-gen (armhf = 32-bit, for Pi Zero W)
+        uses: actions/checkout@v4
+        with:
+          repository: RPi-Distro/pi-gen
+          ref: armhf
+          path: pi-gen
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+
+      - name: Register qemu binfmt handlers (armhf chroot)
+        run: |
+          docker run --rm --privileged multiarch/qemu-user-static \
+            --reset -p yes
+
+      - name: Assemble pi-gen stage
+        run: |
+          cp image/config pi-gen/config
+          cp -r image/stage-a2dp pi-gen/stage-a2dp
+          # Single source of truth: app/ and systemd/ live at repo root,
+          # copy them into the stage's files/ for 01-run.sh.
+          mkdir -p pi-gen/stage-a2dp/00-install/files/app \
+                   pi-gen/stage-a2dp/00-install/files/systemd
+          cp app/*.py pi-gen/stage-a2dp/00-install/files/app/
+          cp systemd/*.service pi-gen/stage-a2dp/00-install/files/systemd/
+          chmod +x pi-gen/stage-a2dp/prerun.sh \
+                   pi-gen/stage-a2dp/00-install/01-run.sh
+
+      - name: Build image with pi-gen (Docker)
+        working-directory: pi-gen
+        env:
+          # build-docker.sh reads ./config; CONTINUE avoids prompting
+          # about an existing container in CI.
+          CONTINUE: "1"
+        run: ./build-docker.sh
+
+      - name: List artifacts
+        run: ls -lh pi-gen/deploy/
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: a2dp-usb-bridge-image
+          path: pi-gen/deploy/*.img.xz
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach image to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pi-gen/deploy/*.img.xz
+          generate_release_notes: true

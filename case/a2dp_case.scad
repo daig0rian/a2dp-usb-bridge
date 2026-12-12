@@ -1,9 +1,9 @@
 // a2dp-usb-bridge case
 // Raspberry Pi Zero W + Waveshare 1.3inch LCD HAT (240x240, joystick, 3 keys)
 //
-// Two shells held together by 4x M2.5x25 pan head screws that go up
-// through the tray, the Pi, a spacer, the HAT and self-tap into posts in
-// the cover:
+// Two shells held together by 4x M2.5x22 screws (pan or socket head) that
+// go up through the tray, the Pi, a spacer, the HAT and self-tap into
+// posts in the cover:
 //
 //   tray    Pi Zero on standoffs, openings for mini-HDMI, micro-USB
 //           (data/OTG for the USB DAC + power) and the microSD card; a
@@ -41,9 +41,9 @@ $fn        = 64;
 
 /* ---------- boards: measure these on your own boards ---------- */
 pi_t         = 1.4;   // Pi Zero PCB thickness
-// Pi PCB top -> HAT PCB bottom: 2.5 mm male header plastic + 8.5 mm
-// female header on the HAT (Pi Zero WH or a soldered standard header).
-stack_gap    = 11.0;
+// Pi PCB top -> HAT PCB bottom, i.e. the spacers' height. With the HAT
+// pushed all the way onto the Pi's header this measured 8.9x mm.
+stack_gap    = 9.0;
 // Measured on a Waveshare 1.3inch LCD HAT with calipers (HAT PCB 1.63):
 lcd_h        = 1.60;  // HAT PCB top -> LCD glass top (3.23 with the PCB)
 key_sw_h     = 2.67;  // HAT PCB top -> top of the key switches, at rest (4.30)
@@ -56,14 +56,14 @@ holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
 
 /* ---------- tray ---------- */
 floor_t    = 4.0;
-cbore_d    = 5.4;   // screw head recess: pan head, up to 5.2 across
-cbore_h    = 2.0;   //   and up to 2.0 tall
-screw_len  = 25;    // M2.5 (or 2.6 self-tapping) screw length under the head
+cbore_d    = 5.4;   // screw head recess: pan or socket head, up to 5.2
+cbore_h    = 2.6;   //   across and 2.6 tall
+screw_len  = 22;    // M2.5 (or 2.6 self-tapping) screw length under the head
 screw_engage = 3.5; // shortest thread length wanted in the cover's post
 screw_d    = 2.9;   // M2.5 clearance
 standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
-seam_below_hat = 3.0;  // tray top (the seam) this far below the HAT PCB
+seam_below_hat = 1.5;  // tray top (the seam) this far below the HAT PCB
 seam_gap   = 0.2;   // nominal gap so the cover clamps the HAT, not the tray
 // The seam: the inner part of the tray wall carries on above the seam as a
 // tongue and fits a rebate in the cover's wall. The tongue's inner face is

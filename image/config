@@ -11,6 +11,8 @@ KEYBOARD_LAYOUT="Japanese"
 TIMEZONE_DEFAULT=Asia/Tokyo
 FIRST_USER_NAME=pi
 FIRST_USER_PASS=raspberry
+# Headless: don't force the rename-user wizard on first boot.
+DISABLE_FIRST_BOOT_USER_RENAME=1
 # SSH starts disabled; a2dp-firstboot.sh enables it once a password
 # or public key is set from the boot-partition config.
 ENABLE_SSH=0

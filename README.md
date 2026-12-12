@@ -119,7 +119,7 @@ app/radio.py … 局リスト、NHK/radikoのURL解決、mpv制御
 ## イメージのビルド
 
 GitHub Actions（`.github/workflows/build-image.yml`）が
-pi-gen（armhfブランチ）＋Dockerでイメージを作る。
+pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る。
 手動実行（workflow_dispatch）か `v*` タグのpushで起動し、
 タグの場合はReleaseに `.img.xz` が添付される。
 

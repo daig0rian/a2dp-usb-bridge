@@ -1,77 +1,27 @@
 """ST7789V driver for the WaveShare 1.3inch 240x240 LCD HAT.
 
 SPI0: SCLK=GPIO11 MOSI=GPIO10 CS=GPIO8(CE0) DC=GPIO25 RST=GPIO27 BL=GPIO24.
-Rendering is done with PIL into a 240x240 RGB image, converted to RGB565
-and pushed over SPI in one write. The conversion runs inside PIL (band
-lookup tables), not per pixel in Python: on a Pi Zero W a pure-Python
-loop over 57,600 pixels takes most of a second and freezes the button
-loop that calls show().
+Only moves pixels; what to draw is decided in ui.py. Any rectangle can be
+updated on its own: a full frame takes over 20 ms on the SPI bus, too long
+for the moving parts of the screen to redraw everything each time.
 
-If the hardware (spidev / RPi.GPIO) is unavailable the class degrades to
-a no-op that just logs, so the app also runs headless on a dev machine.
+If the hardware (spidev / RPi.GPIO) is unavailable, `ok` stays False and
+the app runs headless on a dev machine.
 """
 
 import logging
 
 log = logging.getLogger(__name__)
 
-WIDTH = HEIGHT = 240
 PIN_DC, PIN_RST, PIN_BL = 25, 27, 24
 
 try:
     import spidev
     import RPi.GPIO as GPIO
-    from PIL import Image, ImageChops, ImageDraw, ImageFont
     _HW = True
 except ImportError as exc:  # pragma: no cover - dev machine path
     log.warning("LCD hardware libs unavailable (%s); running headless", exc)
     _HW = False
-
-_FONT_PATHS = (
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-)
-
-
-_FONTS = {}
-
-
-def _load_font(size):
-    # Cached: Noto Sans CJK is a ~20 MB .ttc; re-opening it for every
-    # line of every frame is slow on a Zero W.
-    font = _FONTS.get(size)
-    if font is None:
-        for path in _FONT_PATHS:
-            try:
-                font = ImageFont.truetype(path, size)
-                break
-            except OSError:
-                continue
-        else:
-            font = ImageFont.load_default()
-        _FONTS[size] = font
-    return font
-
-
-# RGB565 big-endian, split per output byte:
-#   hi = RRRRRGGG  (r & 0xF8) | (g >> 5)
-#   lo = GGGBBBBB  ((g << 3) & 0xE0) | (b >> 3)
-# The two parts of each byte never share bits, so adding them (clipping
-# never triggers) is the same as OR-ing them.
-_LUT_R_HI = [v & 0xF8 for v in range(256)]
-_LUT_G_HI = [v >> 5 for v in range(256)]
-_LUT_G_LO = [(v << 3) & 0xE0 for v in range(256)]
-_LUT_B_LO = [v >> 3 for v in range(256)]
-
-
-def rgb565_bytes(img):
-    """PIL image -> RGB565 big-endian bytes (2 bytes per pixel)."""
-    r, g, b = img.convert("RGB").split()
-    hi = ImageChops.add(r.point(_LUT_R_HI), g.point(_LUT_G_HI))
-    lo = ImageChops.add(g.point(_LUT_G_LO), b.point(_LUT_B_LO))
-    # "LA" is stored interleaved as L,A per pixel -> hi,lo per pixel.
-    return Image.merge("LA", (hi, lo)).tobytes()
 
 
 class LCD:
@@ -113,7 +63,8 @@ class LCD:
         GPIO.output(PIN_RST, GPIO.LOW);  time.sleep(0.05)
         GPIO.output(PIN_RST, GPIO.HIGH); time.sleep(0.12)
         self._cmd(0x11); time.sleep(0.12)          # sleep out
-        self._cmd(0x36); self._data(0x00)          # MADCTL: RGB, no mirror
+        # MADCTL: RGB, upright with the joystick on the left
+        self._cmd(0x36); self._data(0x70)
         self._cmd(0x3A); self._data(0x05)          # COLMOD: 16bpp RGB565
         self._cmd(0xB2); self._data([0x0C, 0x0C, 0x00, 0x33, 0x33])  # porch
         self._cmd(0xB7); self._data(0x35)          # gate control
@@ -133,53 +84,17 @@ class LCD:
         self._cmd(0x21)                            # inversion on (IPS)
         self._cmd(0x29); time.sleep(0.05)          # display on
 
-    def _push(self, img):
-        # Window = full panel. The 240x240 ST7789V variant on this HAT
-        # needs no x/y offset.
-        self._cmd(0x2A); self._data([0, 0, 0, WIDTH - 1])
-        self._cmd(0x2B); self._data([0, 0, 0, HEIGHT - 1])
-        self._cmd(0x2C)
-        self._data(rgb565_bytes(img))
-
-    # -- UI ------------------------------------------------------------
-    def show(self, mode, title, subtitle="", status=""):
-        """Render one screen. mode: 'BT' / 'RADIO' / 'STOP'."""
+    def blit(self, x, y, pixels):
+        """Show a 2-D numpy array of RGB565 pixels at (x, y)."""
         if not self.ok:
-            log.info("[lcd] %s | %s | %s | %s", mode, title, subtitle, status)
             return
-        img = Image.new("RGB", (WIDTH, HEIGHT), (10, 12, 20))
-        d = ImageDraw.Draw(img)
-        accent = {"BT": (60, 140, 255), "RADIO": (255, 160, 60)}.get(
-            mode, (120, 120, 120))
-        d.rectangle([0, 0, WIDTH, 44], fill=accent)
-        d.text((12, 8), mode, font=_load_font(26), fill=(0, 0, 0))
-        y = 60
-        for line in _wrap(title, 13)[:3]:
-            d.text((12, y), line, font=_load_font(24), fill=(240, 240, 240))
-            y += 30
-        y += 6
-        for line in _wrap(subtitle, 17)[:2]:
-            d.text((12, y), line, font=_load_font(18), fill=(170, 180, 200))
-            y += 24
-        d.text((12, HEIGHT - 30), status[:28], font=_load_font(16),
-               fill=(140, 200, 140))
+        h, w = pixels.shape
         try:
-            self._push(img)
+            # The 240x240 ST7789V variant on this HAT needs no x/y offset.
+            self._cmd(0x2A); self._data([0, x, 0, x + w - 1])
+            self._cmd(0x2B); self._data([0, y, 0, y + h - 1])
+            self._cmd(0x2C)
+            self._data(pixels.astype(">u2").tobytes())  # panel byte order
         except Exception:
             log.exception("LCD push failed")
             self.ok = False
-
-
-def _wrap(text, width):
-    text = (text or "").strip()
-    if not text:
-        return []
-    lines, cur = [], ""
-    for ch in text:
-        cur += ch
-        if len(cur) >= width:
-            lines.append(cur)
-            cur = ""
-    if cur:
-        lines.append(cur)
-    return lines

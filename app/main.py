@@ -20,6 +20,7 @@ import config as config_mod
 from bluetooth import Bluetooth
 from lcd import LCD
 from radio import RadioPlayer
+from ui import UI, View
 
 log = logging.getLogger("a2dp-usb-bridge")
 
@@ -57,14 +58,12 @@ class App:
         self.lcd = LCD()
         self.bt = Bluetooth(cfg["bt_name"])
         self.radio = RadioPlayer(cfg["alsa_device"], self.volume)
-        self._dirty = True
-        self._last_screen = None
+        self.ui = UI(self.lcd, self.view)
 
     # -- actions -------------------------------------------------------
     def to_bt(self):
         self.radio.stop()
         self.mode = "BT"
-        self._dirty = True
         log.info("mode: BT")
 
     def to_radio(self):
@@ -72,7 +71,6 @@ class App:
         # into bluealsa-aplay, which holds the USB DAC mpv needs.
         self.bt.pause()
         self.mode = "RADIO"
-        self._dirty = True
         log.info("mode: RADIO")
         self._start_radio(self.radio.select())
 
@@ -88,23 +86,21 @@ class App:
             self.radio.start(token)
         except Exception:
             log.exception("radio start failed")
-        self._dirty = True
 
     def stop_all(self):
         self.radio.stop()
         self.bt.pause()
         self.mode = "STOP"
-        self._dirty = True
         log.info("mode: STOP")
 
     def change_volume(self, delta):
         self.volume = max(0, min(100, self.volume + delta))
         set_alsa_volume(self.volume)
         self.radio.set_volume(self.volume)
-        self._dirty = True
 
     def on_button(self, name):
         log.info("button: %s (mode %s)", name, self.mode)
+        self._show_press(name)
         if name == "key1":
             self.to_bt()
         elif name == "key2":
@@ -133,26 +129,58 @@ class App:
                 self.bt.next_track()
             elif name == "press":
                 self.bt.play_pause()
-        self._dirty = True
+
+    def _show_press(self, name):
+        """Push the matching button on the screen, before the action: that
+        can take a moment."""
+        if name == "key3":
+            self.ui.press("stopped")
+        elif self.mode != "STOP":
+            if name == "press":
+                playing = self.view().state == "playing"
+                self.ui.press("paused" if playing else "play")
+            elif name in ("left", "right"):
+                self.ui.press("previous" if name == "left" else "next")
 
     # -- display ---------------------------------------------------------
-    def screen(self):
+    def view(self):
+        """What the screen shows now (called from the UI thread)."""
         if self.mode == "RADIO":
-            st = self.radio.station
-            state = {"connecting": "接続中", "playing": "再生中",
-                     "paused": "一時停止",
-                     "retrying": "再接続待ち", "failed": "接続失敗"}.get(
-                         self.radio.state, "停止")
-            return ("RADIO", st.name, "局 %d" % (self.radio.index + 1),
-                    "%s  vol %d" % (state, self.volume))
+            return self._radio_view()
         if self.mode == "BT":
-            title = self.bt.title or self.cfg["bt_name"]
-            sub = self.bt.artist or (
-                self.bt.device_name or "ペアリング待ち")
-            state = {"playing": "再生中", "paused": "一時停止"}.get(
-                self.bt.status, "待機中")
-            return ("BT", title, sub, "%s  vol %d" % (state, self.volume))
-        return ("STOP", "停止中", "KEY1=BT KEY2=ラジオ", "")
+            return self._bt_view()
+        return View("STOP", "stopped", "停止中", "KEY1=BT\nKEY2=ラジオ",
+                    volume=self.volume)
+
+    def _radio_view(self):
+        radio = self.radio
+        title = "%d. %s" % (radio.index + 1, radio.station.name)
+        state = radio.state
+        if state in ("playing", "paused"):
+            bitrate, rate = radio.stream_info
+            info = "\n".join((
+                "%d kbps" % round(bitrate / 1000) if bitrate else "",
+                "%g kHz" % round(rate / 1000, 1) if rate else ""))
+            return View("RADIO", state, title, info, int(radio.elapsed),
+                        self.volume)
+        info = {"connecting": "接続中", "retrying": "再接続待ち",
+                "failed": "接続失敗"}.get(state, "停止")
+        return View("RADIO",
+                    "busy" if state in ("connecting", "retrying")
+                    else "stopped", title, info, volume=self.volume)
+
+    def _bt_view(self):
+        bt = self.bt
+        if bt.status in ("playing", "paused"):
+            title = " - ".join(filter(None, (bt.artist, bt.title)))
+            elapsed = bt.elapsed
+            return View("BT", bt.status, title or self.cfg["bt_name"],
+                        bt.device_name,
+                        None if elapsed is None else int(elapsed),
+                        self.volume)
+        return View("BT", "stopped", self.cfg["bt_name"],
+                    "%s\n待機中" % bt.device_name if bt.device_name
+                    else "ペアリング待ち", volume=self.volume)
 
     def poll_radio(self):
         # Reconnects a dead/failed stream (see RadioPlayer.poll).
@@ -161,20 +189,13 @@ class App:
             if token is not None:
                 self._start_radio(token)
 
-    def refresh(self):
-        scr = self.screen()
-        if scr != self._last_screen:
-            self._last_screen = scr
-            self.lcd.show(*scr)
-
     # -- main loop -------------------------------------------------------
     def run(self):
         set_alsa_volume(self.volume)
-        self.refresh()
+        self.ui.start()
         if not _GPIO:
-            while True:            # headless: just keep LCD/log updated
+            while True:            # headless: no buttons to watch
                 self.poll_radio()
-                self.refresh()
                 time.sleep(1)
         GPIO.setmode(GPIO.BCM)
         GPIO.setwarnings(False)
@@ -201,7 +222,6 @@ class App:
                         held_since[name] = now - 0.35
                         self.on_button(name)
             self.poll_radio()
-            self.refresh()
             time.sleep(0.03)
 
 

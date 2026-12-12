@@ -24,6 +24,7 @@ cycle), and re-apply the adapter settings each time.
 
 import logging
 import threading
+import time
 
 log = logging.getLogger(__name__)
 
@@ -125,6 +126,7 @@ class Bluetooth:
         self.artist = ""
         self.status = ""        # playing / paused / stopped
         self.device_name = ""
+        self._position = None   # (ms into the track, monotonic time)
         self._bus = None
         self._player_path = None
         self._check_timer = None
@@ -165,7 +167,7 @@ class Bluetooth:
             log.warning("bluetoothd not running; waiting for it")
             self._player_path = None
             self.device_name = ""
-            self.title = self.artist = self.status = ""
+            self._clear_player()
             self._reconnects = 0
             self._resume = False
             return
@@ -240,7 +242,7 @@ class Bluetooth:
     def _on_interfaces_removed(self, path, ifaces):
         if PLAYER_IFACE in ifaces and path == self._player_path:
             self._player_path = None
-            self.title = self.artist = self.status = ""
+            self._clear_player()
 
     def _on_props_changed(self, iface, changed, invalidated, path=None):
         if iface == ADAPTER_IFACE:
@@ -263,7 +265,11 @@ class Bluetooth:
                     pass
             else:
                 self.device_name = ""
-                self.title = self.artist = self.status = ""
+                self._clear_player()
+
+    def _clear_player(self):
+        self.title = self.artist = self.status = ""
+        self._position = None
 
     def _read_player(self, path):
         props = dbus.Interface(self._bus.get_object(BLUEZ, path), PROPS_IFACE)
@@ -278,7 +284,27 @@ class Bluetooth:
             self.title = str(track.get("Title", ""))
             self.artist = str(track.get("Artist", ""))
         if "Status" in props:
+            elapsed = self.elapsed      # as of the status so far
             self.status = str(props["Status"])
+            if elapsed is not None:
+                self._position = (elapsed * 1000, time.monotonic())
+        if "Position" in props:
+            # Sent on track change, seek and play/pause, not continuously.
+            # All ones = the phone does not report a position.
+            ms = int(props["Position"])
+            self._position = (None if ms == 0xFFFFFFFF
+                              else (ms, time.monotonic()))
+
+    @property
+    def elapsed(self):
+        """Seconds into the current track, None if unknown."""
+        position = self._position
+        if position is None:
+            return None
+        ms, since = position
+        if self.status == "playing":
+            return ms / 1000 + time.monotonic() - since
+        return ms / 1000
 
     # -- lost audio path -------------------------------------------------
     def _schedule_check(self, delay=CHECK_DELAY, suspect=None):

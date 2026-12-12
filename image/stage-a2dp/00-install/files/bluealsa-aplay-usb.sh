@@ -13,7 +13,8 @@ while [ -z "$card" ]; do
 done
 
 echo "bluealsa-aplay: using USB card $card"
-# -D: ALSA device (plug for rate/format conversion to 48kHz s16)
+# -D: ALSA device from /etc/asound.conf: rate/format conversion to 48kHz
+#     s16, plus the copy for the spectrum analyzer
 # --pcm-buffer-time/period: modest buffers, Zero W friendly.
-exec bluealsa-aplay -D "plughw:${card},0" \
+exec bluealsa-aplay -D "tap:CARD=${card}" \
     --pcm-buffer-time=500000 --pcm-period-time=100000 00:00:00:00:00:00

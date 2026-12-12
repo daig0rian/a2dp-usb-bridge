@@ -122,6 +122,9 @@ class RadioPlayer:
         self._retries = 0
         self._audio = None       # None (no sound) | "playing" | "paused"
         self._audio_since = None  # monotonic time sound started
+        self._played = 0         # seconds played before _play_since
+        self._play_since = None  # monotonic time, None while paused
+        self.stream_info = (None, None)  # bits/s, Hz; None = unknown
         self._gen = 0
         self._lock = threading.Lock()
 
@@ -141,6 +144,12 @@ class RadioPlayer:
         if self.failed:
             return "failed"
         return "stopped"
+
+    @property
+    def elapsed(self):
+        """Seconds of sound since this playback started."""
+        since = self._play_since
+        return self._played + (time.monotonic() - since if since else 0)
 
     def _reset_retry_locked(self):
         self._retries = 0
@@ -248,10 +257,17 @@ class RadioPlayer:
         stops or is superseded."""
         while True:
             audio = self._query_audio()
+            info = self._query_stream_info() if audio == "playing" else None
             with self._lock:
                 if token != self._gen or not self.playing:
                     return
+                if audio != self._audio:
+                    self._played = self.elapsed
+                    self._play_since = (time.monotonic()
+                                        if audio == "playing" else None)
                 self._audio = audio
+                if info:
+                    self.stream_info = info
                 if audio is None:
                     self._audio_since = None
                 elif self._audio_since is None:
@@ -315,6 +331,9 @@ class RadioPlayer:
         self.playing = False
         self._audio = None
         self._audio_since = None
+        self._played = 0
+        self._play_since = None
+        self.stream_info = (None, None)
 
     # -- mpv IPC -------------------------------------------------------
     def _ipc(self, command):
@@ -345,6 +364,10 @@ class RadioPlayer:
         if self._get_property("core-idle") is False:
             return "playing"
         return None
+
+    def _query_stream_info(self):
+        return (self._get_property("audio-bitrate"),
+                self._get_property("audio-params/samplerate"))
 
     def set_volume(self, volume):
         self.volume = max(0, min(100, volume))

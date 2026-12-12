@@ -122,6 +122,20 @@ AVRCPで取得してLCDに表示する。
 モードは排他（同時再生はしない）。Pi Zero WはWi-FiとBluetoothで
 アンテナを共有しており、USB DACの取り合いも避けるため。
 
+### 画面
+
+90年代の音楽プレーヤー風の画面に、再生中の音のスペクトラムアナライザーを
+表示する。
+
+- 上段: 再生状態と経過時間。右側はラジオならビットレートとサンプリング
+  周波数、Bluetoothなら接続中の機器名。接続中・再接続待ちなどの状態も
+  ここに出る。
+- 中段: スペクトラムアナライザー。音量設定に関係なく、音に合わせて動く。
+- 下段: 局名、または「アーティスト - 曲名」。長いときは横に流れる。
+  音量を変えた直後は音量を表示する。
+- いちばん下: 音量、いまのモード（BT / RADIO）、操作ボタン。
+  ジョイスティックやKEY3を押すと、対応するボタンが画面でも押される。
+
 ## 収録局
 
 - SomaFM: Boot Liquor / Illinois Street Lounge / Groove Salad
@@ -137,15 +151,44 @@ AVRCPで取得してLCDに表示する。
 ```
 スマホ ──A2DP──────▶ BlueZ ──▶ BlueALSA ──▶ bluealsa-aplay ──┐
                                                               ├─▶ ALSA ─▶ USB DAC ─▶ アンプ
-ネットラジオ ──▶ mpv（48kHz固定）────────────────────────────┘
+ネットラジオ ──▶ mpv（48kHz固定）────────────────────────────┘    │
+                                                                   └─▶ スペクトラムアナライザー
 
-app/main.py … モード管理・ボタン・LCD表示
+app/main.py … モード管理・ボタン
+app/ui.py … 画面の描画
+app/spectrum.py … スペクトラムアナライザーの計算
+app/lcd.py … LCDへの転送
+alsa/pcm_a2dptap.c … 再生中の音を表示用に控えるALSAプラグイン（音はそのまま通す）
 app/bluetooth.py … ペアリングエージェント、AVRCP（曲名取得・再生制御）
 app/radio.py … 局リスト、NHK/radikoのURL解決、mpv制御
 ```
 
 音声経路にPulseAudio/PipeWireは挟まない（ALSA直結）のでZero Wでも軽い。
 オンボード音声は無効化してあり、USB DACがALSAのカード0になる。
+
+## 変更を実機で試す
+
+イメージを作り直さなくても、動いている実機にSSHで変更を入れられる。
+先に[SSH](#ssh)を有効にしておく。
+
+```sh
+./deploy.sh                    # 既定の送り先: pi@a2dp-usb-bridge.local
+./deploy.sh pi@192.168.1.20    # 送り先を指定する場合
+```
+
+手元のファイルを（コミット前の変更も含めて）送り、変わったものだけを
+入れ替えて、関係するサービスを再起動する。再生は止まる。
+WindowsではGit Bashで実行する。
+
+実行のたびに `pi` のパスワードを聞かれる。省くには、実機で一度だけ
+次を実行する。`pi` でログインできる人は誰でも管理者の操作が
+できるようになるので、開発に使う機器だけにする。
+
+```sh
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
+```
+
+元に戻すときは `sudo rm /etc/sudoers.d/a2dp-dev`。
 
 ## イメージのビルド
 
@@ -155,8 +198,9 @@ pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る�
 タグの場合はReleaseに `.img.xz` が添付される。
 
 ローカルで作る場合も同じ手順: pi-genをcloneし、`image/config` と
-`image/stage-a2dp` を配置、`app/*.py` と `systemd/*.service` を
-`stage-a2dp/00-install/files/` 以下にコピーして `./build-docker.sh`。
+`image/stage-a2dp` を配置、`app/*.py`、`alsa/*.c`、`systemd/*.service` を
+`stage-a2dp/00-install/files/` 以下の同じ名前のフォルダーにコピーして
+`./build-docker.sh`。
 
 ## 既知の制限
 
@@ -179,7 +223,9 @@ pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る�
   リサンプルされる。
 - radikoはIPでエリア判定されるため、東京以外では局構成が変わる/
   聴けない局がある。エリアフリー（有料）には非対応。
-- LCDの日本語表示はNoto Sans CJK。長い曲名は切り捨て表示。
+- LCDの文字は GNU Unifont。絵文字は表示できない。
+- `alsa_device` を `default` 以外にすると、ラジオではスペクトラム
+  アナライザーが動かない（音は出る）。
 
 ## ライセンス
 

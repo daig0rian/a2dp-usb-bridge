@@ -1,0 +1,15 @@
+[Unit]
+Description=BlueALSA A2DP sink -> USB audio device
+After=bluetooth.service bluealsa.service sound.target
+Requires=bluealsa.service
+
+[Service]
+Type=simple
+# Wrapper waits for a USB ALSA card to appear, then execs
+# bluealsa-aplay pinned to it at 48kHz (CM108 native rate).
+ExecStart=/usr/local/sbin/bluealsa-aplay-usb.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

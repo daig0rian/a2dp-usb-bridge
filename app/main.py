@@ -70,7 +70,7 @@ class App:
     def to_radio(self):
         # Modes are exclusive: the phone would otherwise keep streaming
         # into bluealsa-aplay, which holds the USB DAC mpv needs.
-        self._pause_bt()
+        self.bt.pause()
         self.mode = "RADIO"
         self._dirty = True
         log.info("mode: RADIO")
@@ -90,13 +90,9 @@ class App:
             log.exception("radio start failed")
         self._dirty = True
 
-    def _pause_bt(self):
-        if self.bt.status == "playing":
-            self.bt.play_pause()
-
     def stop_all(self):
         self.radio.stop()
-        self._pause_bt()
+        self.bt.pause()
         self.mode = "STOP"
         self._dirty = True
         log.info("mode: STOP")

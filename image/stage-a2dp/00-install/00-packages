@@ -1,0 +1,12 @@
+bluez
+bluez-alsa-utils
+mpv
+streamlink
+python3-pil
+python3-spidev
+python3-rpi.gpio
+python3-dbus
+python3-gi
+fonts-noto-cjk
+alsa-utils
+network-manager

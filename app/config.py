@@ -33,7 +33,10 @@ def load(path=None):
     paths = [path] if path else list(_CANDIDATES)
     for p in paths:
         if p and os.path.exists(p):
-            parser = configparser.ConfigParser()
+            # interpolation=None: values are literal. With the default
+            # BasicInterpolation a "%" (common in Wi-Fi passwords) raises
+            # InterpolationSyntaxError and the app would crash-loop.
+            parser = configparser.ConfigParser(interpolation=None)
             # Allow bare "key = value" without a section header by
             # prepending one if the file has none.
             with open(p, encoding="utf-8") as fh:

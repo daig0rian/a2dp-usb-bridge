@@ -60,7 +60,7 @@ if _DBUS:
         def RequestPasskey(self, device):
             return dbus.UInt32(0)
 
-        @dbus.service.method("org.bluez.Agent1", in_signature="ouq",
+        @dbus.service.method("org.bluez.Agent1", in_signature="ou",
                              out_signature="")
         def RequestConfirmation(self, device, passkey):
             log.info("BT auto-confirm pairing with %s", device)

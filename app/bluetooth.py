@@ -7,7 +7,9 @@ move SBC-decoded audio to the USB DAC. This module only does:
     with no PIN and no UI;
   * adapter setup: alias, discoverable, pairable;
   * AVRCP: read MediaPlayer1 Track metadata (Title/Artist/Status) for
-    the LCD and send Play/Pause/Next/Previous back to the phone.
+    the LCD and send Play/Pause/Next/Previous back to the phone;
+  * reconnect the phone when BlueALSA has lost its audio (see
+    _check_audio_path).
 
 Runs the GLib main loop in a daemon thread. If dbus/BlueZ is missing
 (dev machine) everything degrades to no-ops.
@@ -39,9 +41,21 @@ BLUEZ = "org.bluez"
 ADAPTER_IFACE = "org.bluez.Adapter1"
 DEVICE_IFACE = "org.bluez.Device1"
 PLAYER_IFACE = "org.bluez.MediaPlayer1"
+TRANSPORT_IFACE = "org.bluez.MediaTransport1"
 PROPS_IFACE = "org.freedesktop.DBus.Properties"
 OM_IFACE = "org.freedesktop.DBus.ObjectManager"
 AGENT_PATH = "/a2dp_usb_bridge/agent"
+BLUEALSA = "org.bluealsa"
+BLUEALSA_PATH = "/org/bluealsa"
+BLUEALSA_PCM_IFACE = "org.bluealsa.PCM1"
+
+# Timing of the audio path check, in seconds. A phone may change codec
+# once more right after connecting, so a missing PCM only counts when it
+# is still missing at the second look.
+CHECK_DELAY = 2
+CONFIRM_DELAY = 2
+RECONNECT_DELAY = 4
+RECONNECT_LIMIT = 3     # attempts in a row before giving up
 
 # Profiles a speaker needs. Pairing is auto-accepted (no UI), but any
 # other service a paired device asks for (serial port, networking,
@@ -113,6 +127,9 @@ class Bluetooth:
         self.device_name = ""
         self._bus = None
         self._player_path = None
+        self._check_timer = None
+        self._reconnects = 0    # attempts since audio was last fine
+        self._resume = False    # start playback again after reconnecting
         if _DBUS:
             threading.Thread(target=self._run, daemon=True,
                              name="bluetooth").start()
@@ -149,6 +166,8 @@ class Bluetooth:
             self._player_path = None
             self.device_name = ""
             self.title = self.artist = self.status = ""
+            self._reconnects = 0
+            self._resume = False
             return
         log.info("bluetoothd is up (%s)", owner)
         try:
@@ -203,8 +222,12 @@ class Bluetooth:
                 self._read_player(path)
             if DEVICE_IFACE in ifaces and ifaces[DEVICE_IFACE].get("Connected"):
                 self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
+            if TRANSPORT_IFACE in ifaces:
+                self._schedule_check()
 
     def _on_interfaces_added(self, path, ifaces):
+        if TRANSPORT_IFACE in ifaces:
+            self._schedule_check()
         if ADAPTER_IFACE in ifaces:
             log.info("BT adapter %s appeared", path)
             self._setup_adapter(path)
@@ -257,6 +280,101 @@ class Bluetooth:
         if "Status" in props:
             self.status = str(props["Status"])
 
+    # -- lost audio path -------------------------------------------------
+    def _schedule_check(self, delay=CHECK_DELAY, suspect=None):
+        if self._check_timer is not None:
+            GLib.source_remove(self._check_timer)
+        self._check_timer = GLib.timeout_add_seconds(
+            delay, self._check_audio_path, suspect)
+
+    def _check_audio_path(self, suspect):
+        """Reconnect the phone if BlueALSA has no PCM for it.
+
+        When a phone changes codec while connected, BlueZ can set up the
+        new transport before it clears the old one. BlueALSA 4.3.1 gives
+        both PCMs the same D-Bus path, so clearing the old one removes
+        the new one too: the phone keeps playing, but nothing comes out
+        until it connects again.
+        """
+        self._check_timer = None
+        try:
+            transports = {
+                path: ifaces[TRANSPORT_IFACE]["Device"]
+                for path, ifaces in self._objects(BLUEZ, "/").items()
+                if TRANSPORT_IFACE in ifaces}
+            if not transports:
+                return False            # disconnected meanwhile
+            with_pcm = {
+                ifaces[BLUEALSA_PCM_IFACE]["Device"]
+                for ifaces in self._objects(BLUEALSA, BLUEALSA_PATH).values()
+                if BLUEALSA_PCM_IFACE in ifaces}
+        except dbus.DBusException as exc:
+            log.warning("checking the BT audio path failed: %s", exc)
+            return False
+        lost = [(path, device) for path, device in transports.items()
+                if device not in with_pcm]
+        if not lost:
+            self._reconnects = 0
+            self._resume_playback()
+        elif suspect in lost:
+            self._reconnect(suspect[1])
+        else:
+            self._schedule_check(CONFIRM_DELAY, lost[0])
+        return False                    # one-shot timer
+
+    def _objects(self, service, path):
+        om = dbus.Interface(
+            self._bus.get_object(service, path, introspect=False), OM_IFACE)
+        return om.GetManagedObjects(timeout=10)
+
+    def _reconnect(self, device):
+        if not self._may_reconnect():
+            return
+        # The phone pauses when it is disconnected.
+        self._resume = self._resume or self.status == "playing"
+        log.warning("BT audio lost (codec changed?); reconnecting %s", device)
+
+        def connect_later(*_error):
+            GLib.timeout_add_seconds(RECONNECT_DELAY, self._connect, device)
+
+        # Asynchronous: these take seconds, and this thread also has to
+        # answer the pairing agent meanwhile.
+        self._device(device).Disconnect(
+            reply_handler=connect_later, error_handler=connect_later)
+
+    def _connect(self, device):
+        def failed(exc):
+            log.warning("BT reconnect failed: %s", exc)
+            if self._may_reconnect():
+                GLib.timeout_add_seconds(
+                    RECONNECT_DELAY, self._connect, device)
+
+        # The new transport triggers the next check.
+        self._device(device).Connect(
+            reply_handler=lambda: log.info("BT reconnected %s", device),
+            error_handler=failed, timeout=60)
+        return False                    # one-shot timer
+
+    def _may_reconnect(self):
+        if self._reconnects >= RECONNECT_LIMIT:
+            log.error("BT audio not restored after %d attempts; giving up",
+                      self._reconnects)
+            self._reconnects = 0
+            self._resume = False
+            return False
+        self._reconnects += 1
+        return True
+
+    def _device(self, path):
+        return dbus.Interface(
+            self._bus.get_object(BLUEZ, path, introspect=False), DEVICE_IFACE)
+
+    def _resume_playback(self):
+        if self._resume:
+            self._resume = False
+            if self.status != "playing":
+                self._control("Play")
+
     # -- AVRCP control ---------------------------------------------------
     def _control(self, method):
         if not _DBUS or not self._bus or not self._player_path:
@@ -270,6 +388,12 @@ class Bluetooth:
 
     def play_pause(self):
         self._control("Pause" if self.status == "playing" else "Play")
+
+    def pause(self):
+        """Pause if playing, and stay paused after a reconnect."""
+        self._resume = False
+        if self.status == "playing":
+            self._control("Pause")
 
     def next_track(self):
         self._control("Next")

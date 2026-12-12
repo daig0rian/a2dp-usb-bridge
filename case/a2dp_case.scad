@@ -1,8 +1,9 @@
 // a2dp-usb-bridge case
 // Raspberry Pi Zero W + Waveshare 1.3inch LCD HAT (240x240, joystick, 3 keys)
 //
-// Two shells held together by 4x M2.5x25 screws that go up through the
-// tray, the Pi, a spacer, the HAT and self-tap into posts in the cover:
+// Two shells held together by 4x M2.5x25 pan head screws that go up
+// through the tray, the Pi, a spacer, the HAT and self-tap into posts in
+// the cover:
 //
 //   tray    Pi Zero on standoffs, openings for mini-HDMI, micro-USB
 //           (data/OTG for the USB DAC + power) and the microSD card; a
@@ -17,9 +18,10 @@
 // corner seen from the top (microSD on the left, mini-HDMI/USB on the
 // bottom edge, GPIO header on the top edge); z = 0 is the tray's bottom.
 //
-// HAT feature positions/heights were taken from PiSugar's
-// "1.3inch_lcd_cap" (https://github.com/PiSugar/pisugar-case-pihat-cap,
-// GPL-3.0) by sectioning its STL; see case/README.md.
+// HAT feature positions were taken from PiSugar's "1.3inch_lcd_cap"
+// (https://github.com/PiSugar/pisugar-case-pihat-cap, GPL-3.0) by
+// sectioning its STL; the HAT's heights and the joystick's position across
+// the board were measured on a real HAT. See case/README.md.
 //
 // Select what to render with -D 'part="..."':
 //   assembly | exploded | section | tray | cover | keys | joycap |
@@ -42,19 +44,22 @@ pi_t         = 1.4;   // Pi Zero PCB thickness
 // Pi PCB top -> HAT PCB bottom: 2.5 mm male header plastic + 8.5 mm
 // female header on the HAT (Pi Zero WH or a soldered standard header).
 stack_gap    = 11.0;
-lcd_h        = 3.1;   // HAT PCB top -> LCD glass top
-key_sw_h     = 3.2;   // HAT PCB top -> top of the key switches
-joy_stem_top = 5.8;   // HAT PCB top -> tip of the joystick's square stem
+// Measured on a Waveshare 1.3inch LCD HAT with calipers (HAT PCB 1.63):
+lcd_h        = 1.60;  // HAT PCB top -> LCD glass top (3.23 with the PCB)
+key_sw_h     = 2.67;  // HAT PCB top -> top of the key switches, at rest (4.30)
+joy_stem_top = 4.94;  // HAT PCB top -> tip of the joystick's stem, at rest (6.57)
 
 pcb_w = 65; pcb_h = 30; pcb_r = 3;
-hat_t = 1.6;                       // HAT PCB
+hat_t = 1.63;                      // HAT PCB
 hat_h = 30.2;                      // HAT is 65 x 30.2
 holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
 
 /* ---------- tray ---------- */
 floor_t    = 4.0;
-cbore_d    = 5.4;   // M2.5 screw head recess (pan or socket head)
-cbore_h    = 2.6;
+cbore_d    = 5.4;   // screw head recess: pan head, up to 5.2 across
+cbore_h    = 2.0;   //   and up to 2.0 tall
+screw_len  = 25;    // M2.5 (or 2.6 self-tapping) screw length under the head
+screw_engage = 3.5; // shortest thread length wanted in the cover's post
 screw_d    = 2.9;   // M2.5 clearance
 standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
@@ -70,7 +75,7 @@ lip_clr    = 0.25;  // tongue -> rebate clearance
 floor_vents = true;
 
 /* ---------- cover (from the PiSugar 1.3" LCD cap) ---------- */
-top_above_hat = 6.3;   // cover top surface above the HAT PCB top
+top_above_hat = 5.4;   // cover top surface above the HAT PCB top
 plate_t       = 1.6;
 post_d        = 4.5;
 post_hole_d   = 2.2;   // M2.5 self-tapping into PLA/PETG
@@ -82,7 +87,12 @@ win_ch    = 1.0;             // 45 deg chamfer towards the outside
 bezel_w   = 1.6;             // frame around the window, down to the LCD
 bezel_gap = lcd_h + 0.2;     // bezel bottom above HAT PCB top
 
-joy_c      = [7.26, 14.58];
+// Joystick, measured across the HAT: 20.07 from the header-side edge to the
+// unit's lower side, 19.29 from the lower edge to the unit's upper side. So
+// the unit is (20.07 + 19.29) - hat_h wide, centred (hat_h - 20.07 + 19.29) / 2
+// above the lower edge.
+joy_c      = [7.26, (hat_h - 20.07 + 19.29) / 2];
+joy_unit   = 20.07 + 19.29 - hat_h;   // square body, ~9.2 mm
 joy_hole_d = 8.0;
 
 key_x    = 56.75;
@@ -100,7 +110,7 @@ joycap_d      = 6.0;
 joycap_above  = 1.4;        // cap top above the cover
 joycap_sock   = 2.0 + 0.1;  // square stem 2.0 mm + fit
 joycap_sock_h = 1.8;
-joy_body_h    = 3.0;        // joystick body (preview model only)
+joy_body_h    = 2.5;        // joystick body height above the PCB (estimate)
 
 spacer_od = 5.0;
 
@@ -128,6 +138,8 @@ joycap_h     = top_z + joycap_above - joycap_z;
 assert(key_bottom_z + key_flange_t <= under_z - 0.2,
        "key switches too tall for the cover: raise top_above_hat");
 assert(bezel_z <= under_z - 0.4, "LCD too tall for the cover: raise top_above_hat");
+assert(joycap_z >= hat_top + joy_body_h + 0.4,
+       "joystick cap too close to the joystick body: shorten joycap_sock_h");
 assert(joycap_h >= joycap_sock_h + 0.8,
        "joystick stem too long for the cover: raise top_above_hat or lower joycap_above");
 assert(seam_z - (pi_top + 1.6 + hdmi_open[1] / 2) >= 0.8,
@@ -141,11 +153,18 @@ out1 = in1 + [wall, wall];
 r_in  = pcb_r + board_gap;
 r_out = r_in + wall;
 
+// The screw goes in from under the tray: its head sits at the top of the
+// counterbore and its tip must stay inside the cover's post.
+screw_len_min = (hat_top + screw_engage) - cbore_h;
 screw_len_max = (top_z - post_skin) - cbore_h;
+assert(screw_len >= screw_len_min && screw_len <= screw_len_max,
+       str("M2.5 x ", screw_len, " does not fit: it must be ", screw_len_min, " to ",
+           screw_len_max, " mm long; change cbore_h (or floor_t)"));
 echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1],
          " x ", top_z, " mm"));
 echo(str("Pi bottom z=", pi_z, "  HAT top z=", hat_top,
-         "  screw: M2.5 up to ", screw_len_max, " mm (use 25)"));
+         "  screw: M2.5 x ", screw_len, " (fits ", screw_len_min, " to ",
+         screw_len_max, " mm)"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", joycap_above, " mm proud"));
 
@@ -326,8 +345,8 @@ module lcd_hat() {
     color("black") ref_box([win_c[0] - 13.5, win_c[1] - 14, hat_top], [27, 28, lcd_h]); // LCD
     color("white") for (y = key_ys) ref_box([key_x - 3, y - 1.75, hat_top], [6, 3.5, key_sw_h]);
     color("gray") {
-        ref_box([joy_c[0] - 3.5, joy_c[1] - 3.5, hat_top],                 // joystick
-                [7, 7, min(joy_body_h, joycap_z - hat_top - 0.3)]);
+        ref_box([joy_c[0] - joy_unit / 2, joy_c[1] - joy_unit / 2, hat_top], // joystick
+                [joy_unit, joy_unit, joy_body_h]);
         ref_box([joy_c[0] - 1, joy_c[1] - 1, hat_top],
                 [2, 2, joycap_z + joycap_sock_h - hat_top]);             // its stem
     }

@@ -145,9 +145,13 @@ spacer_od = 5.0;
 /* ---------- Pi Zero connectors (board frame, official drawing) ---------- */
 hdmi_x = 12.4;  hdmi_open = [15.0, 9.0];   // mini-HDMI plug overmould
 usb_x  = 41.4;  pwr_x = 54.0;              // micro-USB "USB" (OTG) / "PWR IN"
-usb_open = [12.0, 8.0];                    // micro-USB plug overmould
+usb_rcpt = [8.0, 2.7];   // micro-USB receptacle: width, height above the PCB
+// Each micro-USB port gets an opening only this much bigger than the
+// receptacle all round: the 2 mm wall is thin enough for the plug to seat
+// with its overmould against the outside of the wall.
+usb_margin = 0.6;
 sd_y   = 16.9;  sd_open = [14.0, 4.0];
-hdmi_opening = true;   // false closes the mini-HDMI port
+hdmi_opening = false;  // true opens the mini-HDMI port
 
 /* ---------- derived heights ---------- */
 pi_z    = floor_t + standoff_h;      // Pi PCB bottom
@@ -171,7 +175,7 @@ assert(joycap_z >= hat_top + joy_body_h + 0.8,
        "joystick cap too close to the joystick body: shorten joycap_sock_h");
 assert(joycap_h >= joycap_sock_h + 0.8,
        "joystick stem too long for the cover: raise top_above_hat or lower joycap_above");
-assert(seam_z - (pi_top + 1.6 + hdmi_open[1] / 2) >= 0.8,
+assert(!hdmi_opening || seam_z - (pi_top + 1.6 + hdmi_open[1] / 2) >= 0.8,
        "tray wall above the mini-HDMI opening too thin: lower seam_below_hat or shrink hdmi_open");
 
 /* ---------- outline ---------- */
@@ -213,8 +217,10 @@ module y_port(xc, zc, w, h) {
 }
 module ports() {
     if (hdmi_opening) y_port(hdmi_x, pi_top + 1.6, hdmi_open[0], hdmi_open[1]);
-    // USB (OTG, to the DAC) and PWR IN: one opening
-    y_port((usb_x + pwr_x) / 2, pi_top + 1.3, pwr_x - usb_x + usb_open[0], usb_open[1]);
+    // USB (OTG, to the DAC) and PWR IN, each just round its receptacle
+    for (x = [usb_x, pwr_x])
+        y_port(x, pi_top + usb_rcpt[1] / 2,
+               usb_rcpt[0] + 2 * usb_margin, usb_rcpt[1] + 2 * usb_margin);
     // microSD, left wall
     translate([out0[0] - 1, sd_y - sd_open[0] / 2, pi_top + 0.9 - sd_open[1] / 2])
         cube([wall + board_gap + 1.2, sd_open[0], sd_open[1]]);
@@ -411,7 +417,8 @@ module pi_zero() {
     color("green") ref_pcb(pcb_h, pi_z, pi_top);
     color("silver") {
         ref_box([hdmi_x - 5.6, -0.5, pi_top], [11.2, 7.5, 3.2]);            // mini-HDMI
-        for (x = [usb_x, pwr_x]) ref_box([x - 4, -1.0, pi_top], [8, 5.5, 2.7]); // micro-USB
+        for (x = [usb_x, pwr_x])                                             // micro-USB
+            ref_box([x - usb_rcpt[0] / 2, -1.0, pi_top], [usb_rcpt[0], 5.5, usb_rcpt[1]]);
         ref_box([0.5, sd_y - 6, pi_top], [12, 12, 1.4]);                     // SD socket
     }
     color("black") ref_box([-2.4, sd_y - 5.5, pi_top + 0.4], [15, 11, 1.0]); // card
@@ -512,6 +519,13 @@ else if (part == "check")    {
                                  intersection() { cover(); ref_pcb(hat_h, cover_z0 - 5, hat_top); }
                                  // the Pi goes into the tray from the top
                                  intersection() { tray(); ref_pcb(pcb_h, pi_z, seam_z + lip_h + 5); }
+                                 // a micro-USB plug goes straight in through the wall
+                                 intersection() {
+                                     tray();
+                                     for (x = [usb_x, pwr_x])
+                                         ref_box([x - usb_rcpt[0] / 2, out0[1] - 5, pi_top],
+                                                 [usb_rcpt[0], 5 - out0[1], usb_rcpt[1]]);
+                                 }
                              }
 
 module small_parts() {

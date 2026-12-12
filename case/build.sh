@@ -22,7 +22,7 @@ if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.
 fi
 echo "check: OK (no overlap with the boards or the paths they go in by)"
 
-for p in tray cover keys joycap spacers fit_test; do
+for p in tray cover keys joycap joycap_test spacers fit_test; do
     echo "== $p"
     openscad -o "stl/$p.stl" -D "part=\"$p\"" "$SCAD"
 done

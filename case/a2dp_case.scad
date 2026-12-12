@@ -11,7 +11,7 @@
 //   cover   LCD window, joystick hole, 3 key holes; the HAT sits inside
 //           it, so nothing in it is narrower than the HAT
 //   keys    3 plungers (flange inside the cover, press the HAT keys)
-//   joycap  cap that pushes onto the joystick's 2 mm square stem
+//   joycap  cap that presses onto the joystick's 1.83 mm square stem
 //   spacers 4 tubes between Pi and HAT (header stack height)
 //
 // Coordinates: board frame of the Pi Zero, origin at its lower-left
@@ -25,7 +25,7 @@
 //
 // Select what to render with -D 'part="..."':
 //   assembly | exploded | section | tray | cover | keys | joycap |
-//   spacers | fit_test | plate | check
+//   joycap_test | spacers | fit_test | plate | check
 // "plate" = every printable part laid out together (preview image only).
 // "check" = intersection of the printed parts with the board models, and
 //           of the shells with the paths the boards take going in (HAT up
@@ -108,9 +108,14 @@ key_len      = top_above_hat + key_protrude - key_sw_h;   // rests on the switch
 
 joycap_d      = 6.0;
 joycap_above  = 1.4;        // cap top above the cover
-joycap_sock   = 2.0 + 0.1;  // square stem 2.0 mm + fit
-joycap_sock_h = 1.8;
-joy_body_h    = 2.5;        // joystick body height above the PCB (estimate)
+joy_stem      = 1.83;       // joystick's square stem (measured)
+// The cap is held on the stem by friction only. Small holes print a little
+// undersize, so a socket drawn 0.05 mm over the stem comes out a press fit.
+// joycap_test prints caps with joycap_test_fits to find yours.
+joycap_fit    = 0.05;
+joycap_test_fits = [-0.05, 0, 0.05, 0.10, 0.15];   // 1..5 notches
+joycap_sock_h = 2.0;
+joy_body_h    = 1.90;       // HAT PCB top -> top of the joystick body (3.53)
 
 spacer_od = 5.0;
 
@@ -138,7 +143,8 @@ joycap_h     = top_z + joycap_above - joycap_z;
 assert(key_bottom_z + key_flange_t <= under_z - 0.2,
        "key switches too tall for the cover: raise top_above_hat");
 assert(bezel_z <= under_z - 0.4, "LCD too tall for the cover: raise top_above_hat");
-assert(joycap_z >= hat_top + joy_body_h + 0.4,
+// 0.8 mm lets the 6 mm cap tilt about 15 degrees without touching the body.
+assert(joycap_z >= hat_top + joy_body_h + 0.8,
        "joystick cap too close to the joystick body: shorten joycap_sock_h");
 assert(joycap_h >= joycap_sock_h + 0.8,
        "joystick stem too long for the cover: raise top_above_hat or lower joycap_above");
@@ -279,18 +285,24 @@ module key_plunger() {
 }
 module keys() { for (y = key_ys) translate([key_x, y, key_bottom_z]) key_plunger(); }
 
-module joycap() {
+// notches: that many small notches at the bottom edge (hidden under the
+// cover), to tell the joycap_test caps apart.
+module joycap(fit = joycap_fit, notches = 0) {
+    sock = joy_stem + fit;
     difference() {
         hull() {
             cylinder(d = joycap_d, h = joycap_h - 0.3);
             cylinder(d = joycap_d - 0.6, h = joycap_h);
         }
-        translate([-joycap_sock / 2, -joycap_sock / 2, -0.01])
-            cube([joycap_sock, joycap_sock, joycap_sock_h + 0.01]);
+        translate([-sock / 2, -sock / 2, -0.01])
+            cube([sock, sock, joycap_sock_h + 0.01]);
         // entry chamfer
         translate([0, 0, -0.01]) rotate([0, 0, 45])
-            cylinder(d1 = (joycap_sock + 0.8) * sqrt(2), d2 = joycap_sock * sqrt(2),
+            cylinder(d1 = (sock + 0.8) * sqrt(2), d2 = sock * sqrt(2),
                      h = 0.4, $fn = 4);
+        for (i = [0 : 1 : notches - 1])
+            rotate([0, 0, 90 + (i - (notches - 1) / 2) * 30])
+                translate([joycap_d / 2 - 0.5, -0.35, -0.01]) cube([1, 0.7, 0.8]);
     }
 }
 
@@ -347,8 +359,8 @@ module lcd_hat() {
     color("gray") {
         ref_box([joy_c[0] - joy_unit / 2, joy_c[1] - joy_unit / 2, hat_top], // joystick
                 [joy_unit, joy_unit, joy_body_h]);
-        ref_box([joy_c[0] - 1, joy_c[1] - 1, hat_top],
-                [2, 2, joycap_z + joycap_sock_h - hat_top]);             // its stem
+        ref_box([joy_c[0] - joy_stem / 2, joy_c[1] - joy_stem / 2, hat_top],
+                [joy_stem, joy_stem, joycap_z + joycap_sock_h - hat_top]); // its stem
     }
     color("dimgray") ref_box([7.1, 23.96, hat_top], [50.8, 5.08, 1.5]);  // solder tails
 }
@@ -389,8 +401,11 @@ module tray_print()    { color(tray_col) render() tray(); }                     
 module cover_print()   { color(cover_col) render()
                              translate([0, 0, top_z]) mirror([0, 0, 1]) cover(); } // top down
 module keys_print()    { color(part_col) for (i = [0 : 2]) translate([i * 10, 0, 0]) key_plunger(); } // flange down
-module joycap_print()  { color(part_col) render()
-                             translate([0, 0, joycap_h]) mirror([0, 0, 1]) joycap(); } // top down
+module joycap_print(fit = joycap_fit, notches = 0) { color(part_col) render()
+    translate([0, 0, joycap_h]) mirror([0, 0, 1]) joycap(fit, notches); }   // top down
+module joycap_test_print()
+    for (i = [0 : len(joycap_test_fits) - 1])
+        translate([i * 10, 0, 0]) joycap_print(joycap_test_fits[i], i + 1);
 module spacers_print() { color(part_col) render() for (i = [0 : 3]) translate([i * 8, 0, 0]) spacer(); }
 
 module plate() {
@@ -408,6 +423,7 @@ else if (part == "tray")     tray_print();
 else if (part == "cover")    cover_print();
 else if (part == "keys")     keys_print();
 else if (part == "joycap")   joycap_print();
+else if (part == "joycap_test") joycap_test_print();
 else if (part == "spacers")  spacers_print();
 else if (part == "fit_test") fit_test();
 else if (part == "plate")    plate();

@@ -387,7 +387,7 @@ module pin_test() {
 /* ================= fit test ================= */
 // Just the cover plate (1.2 mm): lay it on the HAT, with the keys and the
 // joystick cap in place, to check the window, joystick, key and screw
-// positions before printing the full cover. ~10 minutes to print.
+// positions before printing the full cover. ~15 minutes to print.
 module fit_test() {
     t = 1.2;
     difference() {

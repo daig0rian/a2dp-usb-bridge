@@ -13,6 +13,9 @@ USBオーディオデバイス全般。
 - WaveShare 1.3inch 240×240 IPS LCD HAT（ST7789V、SPI、ジョイスティック＋キー3個）
 - USBオーディオデバイス（micro USB OTGケーブルで接続。Pi Zero Wの
   データ用micro USBポート側に挿すこと。電源用ポートではない）
+- ケース（任意）: 3Dプリント用の専用ケースを [case/](case/README.md) に
+  置いてある（OpenSCAD。Prusa MINI 向けのスライスまで確認済み、実機での
+  印刷・組み立ては未確認）
 
 ピン割り当て（HAT標準）:
 

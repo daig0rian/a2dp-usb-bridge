@@ -1,0 +1,408 @@
+// a2dp-usb-bridge case
+// Raspberry Pi Zero W + Waveshare 1.3inch LCD HAT (240x240, joystick, 3 keys)
+//
+// Two shells held together by 4x M2.5x25 screws that go up through the
+// tray, the Pi, a spacer, the HAT and self-tap into posts in the cover:
+//
+//   tray    Pi Zero on standoffs, openings for mini-HDMI, micro-USB
+//           (data/OTG for the USB DAC + power) and the microSD card
+//   cover   LCD window, joystick hole, 3 key holes; an inner lip slides
+//           into the tray so the seam hides small height differences
+//   keys    3 plungers (flange inside the cover, press the HAT keys)
+//   joycap  cap that pushes onto the joystick's 2 mm square stem
+//   spacers 4 tubes between Pi and HAT (header stack height)
+//
+// Coordinates: board frame of the Pi Zero, origin at its lower-left
+// corner seen from the top (microSD on the left, mini-HDMI/USB on the
+// bottom edge, GPIO header on the top edge); z = 0 is the tray's bottom.
+//
+// HAT feature positions/heights were taken from PiSugar's
+// "1.3inch_lcd_cap" (https://github.com/PiSugar/pisugar-case-pihat-cap,
+// GPL-3.0) by sectioning its STL; see case/README.md.
+//
+// Select what to render with -D 'part="..."':
+//   assembly | exploded | section | tray | cover | keys | joycap |
+//   spacers | fit_test | plate | check
+// "plate" = every printable part laid out together (preview image only).
+// "check" = intersection of the printed parts with the board models;
+//           it must render empty.
+
+part = "assembly";
+
+/* ---------- print fit ---------- */
+clr        = 0.3;   // sliding clearance (lip, key holes)
+wall       = 2.0;   // shell wall (~4 perimeters with a 0.4 mm nozzle)
+board_gap  = 0.5;   // board edge -> wall inner face
+$fn        = 64;
+
+/* ---------- boards: measure these on your own boards ---------- */
+pi_t         = 1.4;   // Pi Zero PCB thickness
+// Pi PCB top -> HAT PCB bottom: 2.5 mm male header plastic + 8.5 mm
+// female header on the HAT (Pi Zero WH or a soldered standard header).
+stack_gap    = 11.0;
+lcd_h        = 3.1;   // HAT PCB top -> LCD glass top
+key_sw_h     = 3.2;   // HAT PCB top -> top of the key switches
+joy_stem_top = 5.8;   // HAT PCB top -> tip of the joystick's square stem
+
+pcb_w = 65; pcb_h = 30; pcb_r = 3;
+hat_t = 1.6;                       // HAT PCB
+hat_h = 30.2;                      // HAT is 65 x 30.2
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
+
+/* ---------- tray ---------- */
+floor_t    = 4.0;
+cbore_d    = 5.4;   // M2.5 screw head recess (pan or socket head)
+cbore_h    = 2.6;
+screw_d    = 2.9;   // M2.5 clearance
+standoff_d = 5.5;
+standoff_h = 4.6;   // clears the header's solder tails under the Pi
+seam_below_hat = 3.0;  // tray top (the seam) this far below the HAT PCB
+seam_gap   = 0.2;   // nominal gap so the cover clamps the HAT, not the tray
+floor_vents = true;
+
+/* ---------- cover (from the PiSugar 1.3" LCD cap) ---------- */
+top_above_hat = 6.3;   // cover top surface above the HAT PCB top
+plate_t       = 1.6;
+lip_h         = 2.5;   // inner lip that slides into the tray
+lip_t         = 0.8;
+post_d        = 4.5;
+post_hole_d   = 2.2;   // M2.5 self-tapping into PLA/PETG
+post_skin     = 0.8;   // plastic left above the screw hole
+
+win_c     = [30.6, 14.65];   // LCD window centre
+win       = [25.5, 24.7];    // window at the plate's inner face
+win_ch    = 1.0;             // 45 deg chamfer towards the outside
+bezel_w   = 1.6;             // frame around the window, down to the LCD
+bezel_gap = lcd_h + 0.2;     // bezel bottom above HAT PCB top
+
+joy_c      = [7.26, 14.58];
+joy_hole_d = 8.0;
+
+key_x    = 56.75;
+key_ys   = [20.55, 14.70, 8.85];   // header side first
+key_hole = [6.4, 4.0];
+
+/* ---------- key plungers / joystick cap ---------- */
+key_cap      = [5.8, 3.4];
+key_flange   = [8.4, 5.4];
+key_flange_t = 0.8;
+key_protrude = 1.2;     // above the cover at rest
+key_len      = top_above_hat + key_protrude - key_sw_h;   // rests on the switch
+
+joycap_d      = 6.0;
+joycap_above  = 1.4;        // cap top above the cover
+joycap_sock   = 2.0 + 0.1;  // square stem 2.0 mm + fit
+joycap_sock_h = 1.8;
+joy_body_h    = 3.0;        // joystick body (preview model only)
+
+spacer_od = 5.0;
+
+/* ---------- Pi Zero connectors (board frame, official drawing) ---------- */
+hdmi_x = 12.4;  hdmi_open = [15.0, 9.0];   // mini-HDMI plug overmould
+usb_x  = 41.4;  pwr_x = 54.0;              // micro-USB "USB" (OTG) / "PWR IN"
+usb_open = [12.0, 8.0];                    // micro-USB plug overmould
+sd_y   = 16.9;  sd_open = [14.0, 4.0];
+hdmi_opening = true;   // false closes the mini-HDMI port
+
+/* ---------- derived heights ---------- */
+pi_z    = floor_t + standoff_h;      // Pi PCB bottom
+pi_top  = pi_z + pi_t;
+hat_z   = pi_top + stack_gap;        // HAT PCB bottom
+hat_top = hat_z + hat_t;
+top_z   = hat_top + top_above_hat;   // cover top surface
+under_z = top_z - plate_t;           // cover plate inner face
+bezel_z = hat_top + bezel_gap;
+seam_z  = hat_z - seam_below_hat;    // tray top
+cover_z0 = seam_z + seam_gap;        // cover wall bottom
+key_bottom_z = hat_top + key_sw_h;
+joycap_z     = hat_top + joy_stem_top - joycap_sock_h;   // cap bottom
+joycap_h     = top_z + joycap_above - joycap_z;
+
+assert(key_bottom_z + key_flange_t <= under_z - 0.2,
+       "key switches too tall for the cover: raise top_above_hat");
+assert(bezel_z <= under_z - 0.4, "LCD too tall for the cover: raise top_above_hat");
+assert(joycap_h >= joycap_sock_h + 0.8,
+       "joystick stem too long for the cover: raise top_above_hat or lower joycap_above");
+assert(seam_z - (pi_top + 1.6 + hdmi_open[1] / 2) >= 0.8,
+       "tray wall above the mini-HDMI opening too thin: lower seam_below_hat or shrink hdmi_open");
+
+/* ---------- outline ---------- */
+in0  = [-board_gap, -board_gap];
+in1  = [pcb_w + board_gap, pcb_h + board_gap];
+out0 = in0 - [wall, wall];
+out1 = in1 + [wall, wall];
+r_in  = pcb_r + board_gap;
+r_out = r_in + wall;
+
+screw_len_max = (top_z - post_skin) - cbore_h;
+echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1],
+         " x ", top_z, " mm"));
+echo(str("Pi bottom z=", pi_z, "  HAT top z=", hat_top,
+         "  screw: M2.5 up to ", screw_len_max, " mm (use 25)"));
+echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
+         joycap_h, " mm tall, ", joycap_above, " mm proud"));
+
+module rrect(p0, p1, r, z0, z1) {
+    translate([0, 0, z0]) linear_extrude(z1 - z0)
+        offset(r = r) offset(delta = -r)
+            translate(p0) square(p1 - p0);
+}
+
+/* ================= port openings (shared by tray and cover lip) ======== */
+module y_port(xc, zc, w, h) {
+    // through the y-min wall and the cover lip behind it
+    translate([xc - w / 2, out0[1] - 1, zc - h / 2])
+        cube([w, -out0[1] + 1 + 1.5, h]);
+}
+module ports() {
+    if (hdmi_opening) y_port(hdmi_x, pi_top + 1.6, hdmi_open[0], hdmi_open[1]);
+    // USB (OTG, to the DAC) and PWR IN: one opening
+    y_port((usb_x + pwr_x) / 2, pi_top + 1.3, pwr_x - usb_x + usb_open[0], usb_open[1]);
+    // microSD, left wall
+    translate([out0[0] - 1, sd_y - sd_open[0] / 2, pi_top + 0.9 - sd_open[1] / 2])
+        cube([wall + board_gap + 1.2, sd_open[0], sd_open[1]]);
+}
+
+/* ================= tray ================= */
+module tray() {
+    difference() {
+        union() {
+            difference() {
+                rrect(out0, out1, r_out, 0, seam_z);
+                rrect(in0, in1, r_in, floor_t, seam_z + 1);
+            }
+            for (h = holes) translate([h[0], h[1], floor_t - 0.01])
+                cylinder(d = standoff_d, h = standoff_h + 0.01);
+        }
+        for (h = holes) {
+            translate([h[0], h[1], -1]) cylinder(d = screw_d, h = pi_z + 2);
+            translate([h[0], h[1], -0.01]) cylinder(d = cbore_d, h = cbore_h);
+        }
+        ports();
+        // scoop in the outer face so a fingernail reaches the card
+        translate([out0[0] - 4.2, sd_y, pi_top + 0.9])
+            rotate([0, 90, 0]) cylinder(d = 11, h = 5);
+        if (floor_vents)
+            for (x = [17 : 6 : 47]) translate([x - 1, 8, -1]) cube([2, 14, floor_t + 2]);
+    }
+}
+
+/* ================= cover ================= */
+module window_cut() {
+    hull() {
+        translate([win_c[0] - win[0] / 2, win_c[1] - win[1] / 2, bezel_z - 1])
+            cube([win[0], win[1], top_z - win_ch - bezel_z + 1]);
+        translate([win_c[0] - win[0] / 2 - win_ch, win_c[1] - win[1] / 2 - win_ch, top_z - 0.01])
+            cube([win[0] + 2 * win_ch, win[1] + 2 * win_ch, 1]);
+    }
+}
+
+// The lip is the inner part of the cover wall carried on below the seam:
+// the wall is thickened inwards to the lip's inner face just above the
+// seam, then a 45 deg chamfer leads back to the normal inner face (no
+// overhang when the cover prints top-down). All of it stays below the HAT.
+lip_in = clr + lip_t;
+lip_ch_z = cover_z0 + 0.5 + lip_in;   // where the chamfer meets the inner face
+assert(lip_ch_z < hat_z - 0.5, "cover lip chamfer reaches the HAT: raise seam_below_hat");
+
+module cover_cavity() {
+    l0 = in0 + [lip_in, lip_in];
+    l1 = in1 - [lip_in, lip_in];
+    rrect(in0, in1, r_in, lip_ch_z - 0.01, under_z);
+    rrect(l0, l1, r_in - lip_in, cover_z0 - lip_h - 1, cover_z0 + 0.5);
+    // hull of two thin slices only: a hull with the whole box above
+    // would slant the lip's inner face
+    hull() {
+        rrect(l0, l1, r_in - lip_in, cover_z0 + 0.49, cover_z0 + 0.5);
+        rrect(in0, in1, r_in, lip_ch_z - 0.01, lip_ch_z);
+    }
+}
+
+module cover() {
+    difference() {
+        union() {
+            difference() {
+                union() {
+                    rrect(out0, out1, r_out, cover_z0, top_z);
+                    // lip into the tray
+                    rrect(in0 + [clr, clr], in1 - [clr, clr], r_in - clr,
+                          cover_z0 - lip_h, cover_z0 + 0.01);
+                }
+                cover_cavity();
+            }
+            // screw posts down onto the HAT
+            for (h = holes) translate([h[0], h[1], hat_top])
+                cylinder(d = post_d, h = under_z - hat_top + 0.01);
+            // bezel around the LCD
+            translate([win_c[0] - win[0] / 2 - bezel_w, win_c[1] - win[1] / 2 - bezel_w, bezel_z])
+                cube([win[0] + 2 * bezel_w, win[1] + 2 * bezel_w, under_z - bezel_z + 0.01]);
+        }
+        window_cut();
+        translate([joy_c[0], joy_c[1], under_z - 1])
+            cylinder(d = joy_hole_d, h = plate_t + 2);
+        for (y = key_ys)
+            translate([key_x - key_hole[0] / 2, y - key_hole[1] / 2, under_z - 1])
+                cube([key_hole[0], key_hole[1], plate_t + 2]);
+        for (h = holes) translate([h[0], h[1], hat_top - 1])
+            cylinder(d = post_hole_d, h = top_z - post_skin - hat_top + 1);
+        ports();
+    }
+}
+
+/* ================= small parts (modelled in place) ================= */
+module key_plunger() {
+    translate([-key_flange[0] / 2, -key_flange[1] / 2, 0])
+        cube([key_flange[0], key_flange[1], key_flange_t]);
+    linear_extrude(key_len)
+        offset(r = 0.6) offset(delta = -0.6)
+            square(key_cap, center = true);
+}
+module keys() { for (y = key_ys) translate([key_x, y, key_bottom_z]) key_plunger(); }
+
+module joycap() {
+    difference() {
+        hull() {
+            cylinder(d = joycap_d, h = joycap_h - 0.3);
+            cylinder(d = joycap_d - 0.6, h = joycap_h);
+        }
+        translate([-joycap_sock / 2, -joycap_sock / 2, -0.01])
+            cube([joycap_sock, joycap_sock, joycap_sock_h + 0.01]);
+        // entry chamfer
+        translate([0, 0, -0.01]) rotate([0, 0, 45])
+            cylinder(d1 = (joycap_sock + 0.8) * sqrt(2), d2 = joycap_sock * sqrt(2),
+                     h = 0.4, $fn = 4);
+    }
+}
+
+module spacer() {
+    difference() {
+        cylinder(d = spacer_od, h = stack_gap);
+        translate([0, 0, -1]) cylinder(d = screw_d, h = stack_gap + 2);
+    }
+}
+
+/* ================= fit test ================= */
+// Just the cover plate (1.2 mm): lay it on the HAT, with the keys and the
+// joystick cap in place, to check the window, joystick, key and screw
+// positions before printing the full cover. ~10 minutes to print.
+module fit_test() {
+    t = 1.2;
+    difference() {
+        rrect(out0, out1, r_out, 0, t);
+        translate([win_c[0] - win[0] / 2, win_c[1] - win[1] / 2, -1]) cube([win[0], win[1], t + 2]);
+        translate([joy_c[0], joy_c[1], -1]) cylinder(d = joy_hole_d, h = t + 2);
+        for (y = key_ys)
+            translate([key_x - key_hole[0] / 2, y - key_hole[1] / 2, -1])
+                cube([key_hole[0], key_hole[1], t + 2]);
+        for (h = holes) translate([h[0], h[1], -1]) cylinder(d = 2.7, h = t + 2);
+    }
+}
+
+/* ================= reference models (preview / interference check) ======= */
+// Rough envelopes, not exact parts. For the "check" part they shrink by
+// `chk` on every side so that parts that only touch (standoff/Pi, post/HAT,
+// key/switch...) do not count: the check must then come out empty.
+chk = part == "check" ? 0.05 : 0;
+module ref_box(p, s) translate(p + [chk, chk, chk]) cube(s - 2 * [chk, chk, chk]);
+module ref_pcb(h, z0, z1)
+    rrect([chk, chk], [pcb_w - chk, h - chk], pcb_r, z0 + chk, z1 - chk);
+
+module pi_zero() {
+    color("green") ref_pcb(pcb_h, pi_z, pi_top);
+    color("silver") {
+        ref_box([hdmi_x - 5.6, -0.5, pi_top], [11.2, 7.5, 3.2]);            // mini-HDMI
+        for (x = [usb_x, pwr_x]) ref_box([x - 4, -1.0, pi_top], [8, 5.5, 2.7]); // micro-USB
+        ref_box([0.5, sd_y - 6, pi_top], [12, 12, 1.4]);                     // SD socket
+    }
+    color("black") ref_box([-2.4, sd_y - 5.5, pi_top + 0.4], [15, 11, 1.0]); // card
+    color("dimgray") {
+        ref_box([7.1, 23.96, pi_z - 2.5], [50.8, 5.08, 2.5]);    // solder tails
+        ref_box([7.1, 23.96, pi_top], [50.8, 5.08, stack_gap]);  // header stack
+    }
+}
+module lcd_hat() {
+    color("royalblue") ref_pcb(hat_h, hat_z, hat_top);
+    color("black") ref_box([win_c[0] - 13.5, win_c[1] - 14, hat_top], [27, 28, lcd_h]); // LCD
+    color("white") for (y = key_ys) ref_box([key_x - 3, y - 1.75, hat_top], [6, 3.5, key_sw_h]);
+    color("gray") {
+        ref_box([joy_c[0] - 3.5, joy_c[1] - 3.5, hat_top],                 // joystick
+                [7, 7, min(joy_body_h, joycap_z - hat_top - 0.3)]);
+        ref_box([joy_c[0] - 1, joy_c[1] - 1, hat_top],
+                [2, 2, joycap_z + joycap_sock_h - hat_top]);             // its stem
+    }
+    color("dimgray") ref_box([7.1, 23.96, hat_top], [50.8, 5.08, 1.5]);  // solder tails
+}
+module boards() { pi_zero(); lcd_hat(); }
+
+tray_col  = "#4b5563";
+cover_col = "#e5e7eb";
+part_col  = "#f59e0b";
+
+module assembly(explode = 0, cover_alpha = 0.55) {
+    color(tray_col) render() tray();
+    pi_zero();
+    for (h = holes) translate([h[0], h[1], pi_top]) color(part_col) spacer();
+    lcd_hat();
+    translate([0, 0, explode]) {
+        color(part_col) keys();
+        color(part_col) translate([joy_c[0], joy_c[1], joycap_z]) render() joycap();
+        color(cover_col, cover_alpha) render() cover();
+    }
+}
+
+// Cut along the KEY2 / joystick / LCD-centre line, keeping the y-min half.
+module section() {
+    module half() intersection() {
+        children();
+        translate([-50, -50, -1]) cube([200, 50 + key_ys[1], 100]);
+    }
+    color(tray_col)    render() half() tray();
+    color("#9ca3af")   render() half() cover();
+    color(part_col)    render() half() small_parts();
+    color("green")     render() half() pi_zero();
+    color("royalblue") render() half() lcd_hat();
+}
+
+/* ================= print layouts ================= */
+// color()/render() only affect previews; STL export ignores them.
+module tray_print()    { color(tray_col) render() tray(); }                     // floor down
+module cover_print()   { color(cover_col) render()
+                             translate([0, 0, top_z]) mirror([0, 0, 1]) cover(); } // top down
+module keys_print()    { color(part_col) for (i = [0 : 2]) translate([i * 10, 0, 0]) key_plunger(); } // flange down
+module joycap_print()  { color(part_col) render()
+                             translate([0, 0, joycap_h]) mirror([0, 0, 1]) joycap(); } // top down
+module spacers_print() { color(part_col) render() for (i = [0 : 3]) translate([i * 8, 0, 0]) spacer(); }
+
+module plate() {
+    tray_print();
+    translate([0, 40, 0]) cover_print();
+    translate([85, 5, 0]) keys_print();
+    translate([85, 20, 0]) joycap_print();
+    translate([85, 32, 0]) spacers_print();
+}
+
+if (part == "assembly")      assembly();
+else if (part == "exploded") assembly(explode = 22, cover_alpha = 1);
+else if (part == "section")  section();
+else if (part == "tray")     tray_print();
+else if (part == "cover")    cover_print();
+else if (part == "keys")     keys_print();
+else if (part == "joycap")   joycap_print();
+else if (part == "spacers")  spacers_print();
+else if (part == "fit_test") fit_test();
+else if (part == "plate")    plate();
+else if (part == "check")    {
+                                 // shells against everything inside them
+                                 intersection() {
+                                     union() { tray(); cover(); }
+                                     union() { boards(); small_parts(); }
+                                 }
+                                 // loose parts against the boards
+                                 intersection() { small_parts(); boards(); }
+                             }
+
+module small_parts() {
+    keys();
+    translate([joy_c[0], joy_c[1], joycap_z]) joycap();
+    for (h = holes) translate([h[0], h[1], pi_top]) spacer();
+}

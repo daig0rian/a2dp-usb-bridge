@@ -20,6 +20,13 @@ and runs start() in a worker thread because resolving a station can do
 network I/O. Every select()/stop() bumps a generation counter; start()
 only launches mpv if its token is still current, so a slow, stale start
 can never begin playing after the user switched station or mode.
+
+Reconnect: the UI loop calls poll() a few times per second. If mpv (or
+streamlink) exits while we think we are playing, or a start fails (e.g.
+network down), a reconnect is scheduled with back-off (RETRY_DELAYS);
+poll() hands back a start token once it is due. After the last delay we
+give up and report "failed" until the user picks a station again.
+Playing steadily for STABLE_SECS resets the back-off.
 """
 
 import json
@@ -28,6 +35,7 @@ import os
 import socket
 import subprocess
 import threading
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -90,6 +98,9 @@ def _nhk_url(key):
 
 
 class RadioPlayer:
+    RETRY_DELAYS = (2, 5, 10, 30, 60)   # seconds, then give up
+    STABLE_SECS = 30                    # playing this long resets back-off
+
     def __init__(self, alsa_device="default", volume=80):
         self.alsa_device = alsa_device
         self.volume = volume
@@ -97,12 +108,34 @@ class RadioPlayer:
         self.procs = []          # [mpv] or [streamlink, mpv]
         self.playing = False
         self.connecting = False  # between select() and mpv start
+        self.retry_at = None     # monotonic time a reconnect is due
+        self.failed = False      # gave up reconnecting
+        self._retries = 0
+        self._started_at = None
         self._gen = 0
         self._lock = threading.Lock()
 
     @property
     def station(self):
         return STATIONS[self.index]
+
+    @property
+    def state(self):
+        """connecting | playing | retrying | failed | stopped"""
+        if self.connecting:
+            return "connecting"
+        if self.playing:
+            return "playing"
+        if self.retry_at is not None:
+            return "retrying"
+        if self.failed:
+            return "failed"
+        return "stopped"
+
+    def _reset_retry_locked(self):
+        self._retries = 0
+        self.retry_at = None
+        self.failed = False
 
     # -- control (call from the UI thread) -----------------------------
     def select(self, index=None, delta=0):
@@ -114,6 +147,7 @@ class RadioPlayer:
             self.index = (self.index + delta) % len(STATIONS)
             self._gen += 1
             self._stop_locked()
+            self._reset_retry_locked()
             self.connecting = True
             return self._gen
 
@@ -121,7 +155,48 @@ class RadioPlayer:
         with self._lock:
             self._gen += 1
             self._stop_locked()
+            self._reset_retry_locked()
             self.connecting = False
+
+    def poll(self):
+        """Call periodically from the UI thread. Detects a player that
+        died and returns a start() token when a reconnect is due, else
+        None. Never blocks: skips the check if the lock is busy."""
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            now = time.monotonic()
+            if self.playing:
+                codes = [p.poll() for p in self.procs]
+                if any(c is not None for c in codes):
+                    self._stop_locked()
+                    self._schedule_retry_locked(
+                        "player exited (exit codes %s)" % codes)
+                elif (self._retries
+                      and now - self._started_at > self.STABLE_SECS):
+                    self._retries = 0
+            if self.retry_at is not None and now >= self.retry_at:
+                self.retry_at = None
+                self._gen += 1
+                self.connecting = True
+                log.info("radio: reconnecting %s", self.station.name)
+                return self._gen
+            return None
+        finally:
+            self._lock.release()
+
+    def _schedule_retry_locked(self, reason):
+        self.connecting = False
+        if self._retries >= len(self.RETRY_DELAYS):
+            log.error("radio: %s: %s; giving up", self.station.name, reason)
+            self.retry_at = None
+            self.failed = True
+            return
+        delay = self.RETRY_DELAYS[self._retries]
+        self._retries += 1
+        self.retry_at = time.monotonic() + delay
+        log.warning("radio: %s: %s; retry %d in %ss", self.station.name,
+                    reason, self._retries, delay)
 
     # -- worker --------------------------------------------------------
     def start(self, token):
@@ -134,19 +209,27 @@ class RadioPlayer:
         try:
             log.info("radio: resolving %s", station.name)
             url = station.resolve()
-        except Exception:
+        except Exception as exc:
+            log.exception("radio: resolving %s failed", station.name)
             with self._lock:
                 if token == self._gen:
-                    self.connecting = False
-            raise
+                    self._schedule_retry_locked("resolve failed: %s" % exc)
+            return False
         with self._lock:
             if token != self._gen:
                 log.info("radio: %s superseded, not starting", station.name)
                 return False
             log.info("radio: playing %s -> %s", station.name, url)
-            self._spawn_locked(station, url)
+            try:
+                self._spawn_locked(station, url)
+            except OSError as exc:
+                log.exception("radio: starting player failed")
+                self._stop_locked()
+                self._schedule_retry_locked("spawn failed: %s" % exc)
+                return False
             self.connecting = False
             self.playing = True
+            self._started_at = time.monotonic()
             return True
 
     def play(self, index=None):

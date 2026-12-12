@@ -2,7 +2,10 @@
 
 SPI0: SCLK=GPIO11 MOSI=GPIO10 CS=GPIO8(CE0) DC=GPIO25 RST=GPIO27 BL=GPIO24.
 Rendering is done with PIL into a 240x240 RGB image, converted to RGB565
-and pushed over SPI in one write.
+and pushed over SPI in one write. The conversion runs inside PIL (band
+lookup tables), not per pixel in Python: on a Pi Zero W a pure-Python
+loop over 57,600 pixels takes most of a second and freezes the button
+loop that calls show().
 
 If the hardware (spidev / RPi.GPIO) is unavailable the class degrades to
 a no-op that just logs, so the app also runs headless on a dev machine.
@@ -18,7 +21,7 @@ PIN_DC, PIN_RST, PIN_BL = 25, 27, 24
 try:
     import spidev
     import RPi.GPIO as GPIO
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageChops, ImageDraw, ImageFont
     _HW = True
 except ImportError as exc:  # pragma: no cover - dev machine path
     log.warning("LCD hardware libs unavailable (%s); running headless", exc)
@@ -31,13 +34,44 @@ _FONT_PATHS = (
 )
 
 
+_FONTS = {}
+
+
 def _load_font(size):
-    for path in _FONT_PATHS:
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
+    # Cached: Noto Sans CJK is a ~20 MB .ttc; re-opening it for every
+    # line of every frame is slow on a Zero W.
+    font = _FONTS.get(size)
+    if font is None:
+        for path in _FONT_PATHS:
+            try:
+                font = ImageFont.truetype(path, size)
+                break
+            except OSError:
+                continue
+        else:
+            font = ImageFont.load_default()
+        _FONTS[size] = font
+    return font
+
+
+# RGB565 big-endian, split per output byte:
+#   hi = RRRRRGGG  (r & 0xF8) | (g >> 5)
+#   lo = GGGBBBBB  ((g << 3) & 0xE0) | (b >> 3)
+# The two parts of each byte never share bits, so adding them (clipping
+# never triggers) is the same as OR-ing them.
+_LUT_R_HI = [v & 0xF8 for v in range(256)]
+_LUT_G_HI = [v >> 5 for v in range(256)]
+_LUT_G_LO = [(v << 3) & 0xE0 for v in range(256)]
+_LUT_B_LO = [v >> 3 for v in range(256)]
+
+
+def rgb565_bytes(img):
+    """PIL image -> RGB565 big-endian bytes (2 bytes per pixel)."""
+    r, g, b = img.convert("RGB").split()
+    hi = ImageChops.add(r.point(_LUT_R_HI), g.point(_LUT_G_HI))
+    lo = ImageChops.add(g.point(_LUT_G_LO), b.point(_LUT_B_LO))
+    # "LA" is stored interleaved as L,A per pixel -> hi,lo per pixel.
+    return Image.merge("LA", (hi, lo)).tobytes()
 
 
 class LCD:
@@ -105,18 +139,7 @@ class LCD:
         self._cmd(0x2A); self._data([0, 0, 0, WIDTH - 1])
         self._cmd(0x2B); self._data([0, 0, 0, HEIGHT - 1])
         self._cmd(0x2C)
-        raw = img.convert("RGB").tobytes()
-        buf = bytearray(WIDTH * HEIGHT * 2)
-        # RGB888 -> RGB565 big-endian, pure python but only ~57k pixels;
-        # runs in well under a frame budget at UI refresh rates.
-        j = 0
-        for i in range(0, len(raw), 3):
-            r, g, b = raw[i], raw[i + 1], raw[i + 2]
-            v = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-            buf[j] = v >> 8
-            buf[j + 1] = v & 0xFF
-            j += 2
-        self._data(buf)
+        self._data(rgb565_bytes(img))
 
     # -- UI ------------------------------------------------------------
     def show(self, mode, title, subtitle="", status=""):

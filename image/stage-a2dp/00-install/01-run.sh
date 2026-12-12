@@ -46,6 +46,19 @@ ctl.!default {
 }
 EOF
 
+# --- BlueALSA: enable aptX / aptX HD ----------------------------------
+# Debian's bluez-alsa is built with libfreeaptx (aptX/aptX HD encoder and
+# decoder) but only SBC is enabled by default. With these advertised,
+# Android phones pick aptX HD (24bit/48kHz, 576 kbps) over SBC; phones
+# without aptX (e.g. iPhone) still fall back to SBC. Same command line as
+# the packaged unit, plus the two codecs.
+install -d "${ROOTFS_DIR}/etc/systemd/system/bluealsa.service.d"
+cat > "${ROOTFS_DIR}/etc/systemd/system/bluealsa.service.d/codecs.conf" <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/bluealsa -S -p a2dp-source -p a2dp-sink -c aptX -c aptX-HD
+EOF
+
 # --- BlueZ: headless speaker behaviour --------------------------------
 # Discoverable forever, auto-enable adapter at boot, audio class.
 sed -i 's/^#DiscoverableTimeout.*/DiscoverableTimeout = 0/' \

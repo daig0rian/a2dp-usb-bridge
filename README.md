@@ -104,7 +104,7 @@ AVRCPで取得してLCDに表示する。
 ## 仕組み
 
 ```
-スマホ ──A2DP/SBC──▶ BlueZ ──▶ BlueALSA ──▶ bluealsa-aplay ──┐
+スマホ ──A2DP──────▶ BlueZ ──▶ BlueALSA ──▶ bluealsa-aplay ──┐
                                                               ├─▶ ALSA ─▶ USB DAC ─▶ アンプ
 ネットラジオ ──▶ mpv（48kHz固定）────────────────────────────┘
 
@@ -131,7 +131,17 @@ pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る�
 
 - Pi Zero WはWi-FiとBluetoothがアンテナ共有。ラジオ再生中のBTや
   その逆は不安定になりうるため、モードは排他にしてある。
-- BluetoothコーデックはSBCのみ（BlueALSA標準構成。AAC/aptXは非対応）。
+- Bluetoothコーデックは aptX HD / aptX / SBC。どれを使うかはスマホ側が
+  決める（aptX対応のAndroidなら通常 aptX HD、iPhoneなど aptX 非対応の
+  機種は SBC）。使われているコーデックは、Androidなら開発者向けオプションの
+  「Bluetooth オーディオ コーデック」で確認できる。
+  - AAC は非対応（Debian の BlueALSA は AAC ライブラリ fdk-aac なしで
+    ビルドされているため。対応するにはソースからのビルドが必要）。
+  - LDAC / LHDC / aptX Adaptive は非対応（受信側のデコーダがないため）。
+  - USB DAC が 16bit/48kHz なので、aptX HD の 24bit は 16bit に丸められる。
+  - aptX HD で音が途切れる場合は、Zero W の Bluetooth（4.1、Wi-Fiと
+    アンテナ共有）の帯域が足りていない可能性がある。Androidの開発者向け
+    オプションで aptX に切り替えて試せる。
 - 出力は48kHz固定（CM108の仕様に合わせたもの）。44.1kHz素材は
   リサンプルされる。
 - radikoはIPでエリア判定されるため、東京以外では局構成が変わる/

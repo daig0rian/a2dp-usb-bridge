@@ -1,0 +1,3 @@
+# pi-gen: presence of this file marks the stage whose rootfs is
+# exported as the final SD-card image.
+IMG_SUFFIX=""

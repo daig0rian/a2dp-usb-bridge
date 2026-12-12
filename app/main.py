@@ -142,12 +142,9 @@ class App:
     def screen(self):
         if self.mode == "RADIO":
             st = self.radio.station
-            if self.radio.connecting:
-                state = "接続中"
-            elif self.radio.playing:
-                state = "再生中"
-            else:
-                state = "停止"
+            state = {"connecting": "接続中", "playing": "再生中",
+                     "retrying": "再接続待ち", "failed": "接続失敗"}.get(
+                         self.radio.state, "停止")
             return ("RADIO", st.name, "局 %d" % (self.radio.index + 1),
                     "%s  vol %d" % (state, self.volume))
         if self.mode == "BT":
@@ -158,6 +155,13 @@ class App:
                 self.bt.status, "待機中")
             return ("BT", title, sub, "%s  vol %d" % (state, self.volume))
         return ("STOP", "停止中", "KEY1=BT KEY2=ラジオ", "")
+
+    def poll_radio(self):
+        # Reconnects a dead/failed stream (see RadioPlayer.poll).
+        if self.mode == "RADIO":
+            token = self.radio.poll()
+            if token is not None:
+                self._start_radio(token)
 
     def refresh(self):
         scr = self.screen()
@@ -171,6 +175,7 @@ class App:
         self.refresh()
         if not _GPIO:
             while True:            # headless: just keep LCD/log updated
+                self.poll_radio()
                 self.refresh()
                 time.sleep(1)
         GPIO.setmode(GPIO.BCM)
@@ -197,6 +202,7 @@ class App:
                     if now - held_since.get(name, now) > 0.5:
                         held_since[name] = now - 0.35
                         self.on_button(name)
+            self.poll_radio()
             self.refresh()
             time.sleep(0.03)
 

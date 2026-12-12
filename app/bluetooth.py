@@ -11,6 +11,13 @@ move SBC-decoded audio to the USB DAC. This module only does:
 
 Runs the GLib main loop in a daemon thread. If dbus/BlueZ is missing
 (dev machine) everything degrades to no-ops.
+
+Setup is not a one-shot at start-up: on a Zero W the UART Bluetooth
+chip (hciuart) can appear after this service starts, and bluetoothd
+may restart. So we watch the org.bluez name owner (re-register the
+agent and rescan whenever bluetoothd (re)appears), InterfacesAdded for
+adapters, and adapter Powered changes (Discoverable resets on power
+cycle), and re-apply the adapter settings each time.
 """
 
 import logging
@@ -60,7 +67,7 @@ if _DBUS:
         def RequestPasskey(self, device):
             return dbus.UInt32(0)
 
-        @dbus.service.method("org.bluez.Agent1", in_signature="ouq",
+        @dbus.service.method("org.bluez.Agent1", in_signature="ou",
                              out_signature="")
         def RequestConfirmation(self, device, passkey):
             log.info("BT auto-confirm pairing with %s", device)
@@ -94,38 +101,53 @@ class Bluetooth:
         try:
             dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
             self._bus = dbus.SystemBus()
-            self._setup_adapter()
-            self._register_agent()
-            # Watch for MediaPlayer1 appearing/disappearing and for
-            # Track property changes.
+            # Export the agent object once; it is (re-)registered with
+            # BlueZ every time bluetoothd appears.
+            self._agent = _Agent(self._bus, AGENT_PATH)
+            # Signal receivers on a well-known name follow its owner,
+            # so these survive a bluetoothd restart.
             self._bus.add_signal_receiver(
                 self._on_interfaces_added, "InterfacesAdded",
                 OM_IFACE, BLUEZ, "/")
             self._bus.add_signal_receiver(
+                self._on_interfaces_removed, "InterfacesRemoved",
+                OM_IFACE, BLUEZ, "/")
+            self._bus.add_signal_receiver(
                 self._on_props_changed, "PropertiesChanged",
                 PROPS_IFACE, BLUEZ, path_keyword="path")
-            self._scan_objects()
+            # Called now with the current owner ("" if bluetoothd is not
+            # running yet) and again on every change.
+            self._bus.watch_name_owner(BLUEZ, self._on_bluez_owner)
             GLib.MainLoop().run()
         except Exception:
             log.exception("Bluetooth thread failed")
 
-    def _adapter_path(self):
-        om = dbus.Interface(self._bus.get_object(BLUEZ, "/"), OM_IFACE)
-        for path, ifaces in om.GetManagedObjects().items():
-            if ADAPTER_IFACE in ifaces:
-                return path
-        return None
-
-    def _setup_adapter(self):
-        path = self._adapter_path()
-        if not path:
-            log.warning("no Bluetooth adapter found")
+    def _on_bluez_owner(self, owner):
+        if not owner:
+            log.warning("bluetoothd not running; waiting for it")
+            self._player_path = None
+            self.device_name = ""
+            self.title = self.artist = self.status = ""
             return
+        log.info("bluetoothd is up (%s)", owner)
+        try:
+            self._register_agent()
+        except dbus.DBusException:
+            log.exception("registering pairing agent failed")
+        try:
+            self._scan_objects()
+        except dbus.DBusException:
+            log.exception("reading BlueZ objects failed")
+
+    def _setup_adapter(self, path):
         props = dbus.Interface(self._bus.get_object(BLUEZ, path), PROPS_IFACE)
-        for key, value in (("Alias", self.name),
-                           ("Discoverable", True),
+        # Powered first: Discoverable cannot be set on a powered-off
+        # adapter (main.conf AutoEnable normally powers it anyway).
+        for key, value in (("Powered", True),
+                           ("Alias", self.name),
                            ("Pairable", True),
-                           ("DiscoverableTimeout", dbus.UInt32(0))):
+                           ("DiscoverableTimeout", dbus.UInt32(0)),
+                           ("Discoverable", True)):
             try:
                 props.Set(ADAPTER_IFACE, key, value)
             except dbus.DBusException:
@@ -133,19 +155,28 @@ class Bluetooth:
         log.info("BT adapter %s ready as %r", path, self.name)
 
     def _register_agent(self):
-        agent = _Agent(self._bus, AGENT_PATH)
-        self._agent = agent  # keep alive
         manager = dbus.Interface(
             self._bus.get_object(BLUEZ, "/org/bluez"),
             "org.bluez.AgentManager1")
-        manager.RegisterAgent(AGENT_PATH, "NoInputNoOutput")
+        try:
+            manager.RegisterAgent(AGENT_PATH, "NoInputNoOutput")
+        except dbus.DBusException as exc:
+            if exc.get_dbus_name() != "org.bluez.Error.AlreadyExists":
+                raise
         manager.RequestDefaultAgent(AGENT_PATH)
         log.info("BT pairing agent registered")
 
     # -- AVRCP metadata --------------------------------------------------
     def _scan_objects(self):
         om = dbus.Interface(self._bus.get_object(BLUEZ, "/"), OM_IFACE)
-        for path, ifaces in om.GetManagedObjects().items():
+        objects = om.GetManagedObjects()
+        adapters = [p for p, i in objects.items() if ADAPTER_IFACE in i]
+        if not adapters:
+            log.warning("no Bluetooth adapter yet; will set it up when "
+                        "it appears")
+        for path in adapters:
+            self._setup_adapter(path)
+        for path, ifaces in objects.items():
             if PLAYER_IFACE in ifaces:
                 self._player_path = path
                 self._read_player(path)
@@ -153,14 +184,28 @@ class Bluetooth:
                 self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
 
     def _on_interfaces_added(self, path, ifaces):
+        if ADAPTER_IFACE in ifaces:
+            log.info("BT adapter %s appeared", path)
+            self._setup_adapter(path)
         if PLAYER_IFACE in ifaces:
             self._player_path = path
             self._read_player(path)
         if DEVICE_IFACE in ifaces and ifaces[DEVICE_IFACE].get("Connected"):
             self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
 
+    def _on_interfaces_removed(self, path, ifaces):
+        if PLAYER_IFACE in ifaces and path == self._player_path:
+            self._player_path = None
+            self.title = self.artist = self.status = ""
+
     def _on_props_changed(self, iface, changed, invalidated, path=None):
-        if iface == PLAYER_IFACE:
+        if iface == ADAPTER_IFACE:
+            # Discoverable/Pairable reset when the adapter is power
+            # cycled (rfkill, hciuart reset); re-apply on power-on.
+            if changed.get("Powered"):
+                log.info("BT adapter %s powered on", path)
+                self._setup_adapter(path)
+        elif iface == PLAYER_IFACE:
             self._player_path = path
             self._apply_player_props(changed)
         elif iface == DEVICE_IFACE and "Connected" in changed:

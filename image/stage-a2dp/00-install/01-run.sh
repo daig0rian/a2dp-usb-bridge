@@ -59,6 +59,18 @@ ExecStart=
 ExecStart=/usr/bin/bluealsa -S -p a2dp-source -p a2dp-sink -c aptX -c aptX-HD
 EOF
 
+# --- streamlink: radiko live streams ----------------------------------
+# Debian's streamlink 7.3.0 asks a radiko server that no longer answers.
+# Same change as upstream (streamlink PR #6962); does nothing once Debian
+# ships a fixed version.
+RADIKO_PY="${ROOTFS_DIR}/usr/lib/python3/dist-packages/streamlink/plugins/radiko.py"
+sed -i 's#live_url = "http://f-radiko\..*#live_url = "https://alliance-stream-radiko.smartstream.ne.jp/so/playlist.m3u8"#' \
+	"${RADIKO_PY}"
+if grep -q 'f-radiko\.smartstream' "${RADIKO_PY}"; then
+	echo "radiko plugin still uses the old server: ${RADIKO_PY}" >&2
+	exit 1
+fi
+
 # --- BlueZ: headless speaker behaviour --------------------------------
 # Discoverable forever, auto-enable adapter at boot, audio class.
 sed -i 's/^#DiscoverableTimeout.*/DiscoverableTimeout = 0/' \

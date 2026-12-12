@@ -40,7 +40,8 @@ except ImportError:
 def set_alsa_volume(percent):
     """Best-effort volume on the (only) USB card. Control names vary
     by device; try the usual ones and ignore failures."""
-    for control in ("PCM", "Speaker", "Master", "Headphone"):
+    for control in ("PCM", "Speaker", "Speaker Volume", "Master",
+                    "Headphone"):
         rc = subprocess.run(
             ["amixer", "-q", "sset", control, "%d%%" % percent],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
@@ -143,6 +144,7 @@ class App:
         if self.mode == "RADIO":
             st = self.radio.station
             state = {"connecting": "接続中", "playing": "再生中",
+                     "paused": "一時停止",
                      "retrying": "再接続待ち", "failed": "接続失敗"}.get(
                          self.radio.state, "停止")
             return ("RADIO", st.name, "局 %d" % (self.radio.index + 1),

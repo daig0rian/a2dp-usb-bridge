@@ -1,5 +1,6 @@
 bluez
 bluez-alsa-utils
+rfkill
 mpv
 streamlink
 python3-pil

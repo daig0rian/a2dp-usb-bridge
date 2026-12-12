@@ -43,10 +43,27 @@ PROPS_IFACE = "org.freedesktop.DBus.Properties"
 OM_IFACE = "org.freedesktop.DBus.ObjectManager"
 AGENT_PATH = "/a2dp_usb_bridge/agent"
 
+# Profiles a speaker needs. Pairing is auto-accepted (no UI), but any
+# other service a paired device asks for (serial port, networking,
+# file transfer, ...) is refused.
+_BT_BASE_UUID = "-0000-1000-8000-00805f9b34fb"
+AUDIO_SERVICE_UUIDS = frozenset("0000%s%s" % (short, _BT_BASE_UUID) for short in (
+    "110a",   # Audio Source
+    "110b",   # Audio Sink (A2DP)
+    "110c",   # A/V Remote Control Target (AVRCP)
+    "110d",   # Advanced Audio Distribution (A2DP)
+    "110e",   # A/V Remote Control (AVRCP)
+    "110f",   # A/V Remote Control Controller (AVRCP)
+))
+
 
 if _DBUS:
+    class _Rejected(dbus.DBusException):
+        _dbus_error_name = "org.bluez.Error.Rejected"
+
     class _Agent(dbus.service.Object):
-        """Auto-accept pairing agent (headless speaker behaviour)."""
+        """Auto-accept pairing agent (headless speaker behaviour),
+        authorizing audio services only."""
 
         @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
         def Release(self):
@@ -55,6 +72,10 @@ if _DBUS:
         @dbus.service.method("org.bluez.Agent1", in_signature="os",
                              out_signature="")
         def AuthorizeService(self, device, uuid):
+            if str(uuid).lower() not in AUDIO_SERVICE_UUIDS:
+                log.warning("BT reject non-audio service %s for %s",
+                            uuid, device)
+                raise _Rejected("only audio services are accepted")
             log.info("BT authorize service %s for %s", uuid, device)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o",

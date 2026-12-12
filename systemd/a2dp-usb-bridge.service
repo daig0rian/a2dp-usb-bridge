@@ -12,6 +12,9 @@ RestartSec=3
 # GPIO/SPI access; runs as root to keep it simple on a single-purpose
 # appliance (also needs the system D-Bus for BlueZ).
 User=root
+# /run/a2dp-usb-bridge for mpv's IPC socket (see radio.py).
+RuntimeDirectory=a2dp-usb-bridge
+RuntimeDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target

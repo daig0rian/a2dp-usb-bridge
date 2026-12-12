@@ -42,7 +42,11 @@ import xml.etree.ElementTree as ET
 log = logging.getLogger(__name__)
 
 NHK_CONFIG_URL = "https://www.nhk.or.jp/radio/config/config_web.xml"
-IPC_PATH = "/tmp/a2dp-usb-bridge-mpv.sock"
+# mpv's control socket. /run/a2dp-usb-bridge is the service's
+# RuntimeDirectory (root-only, 0700), not world-writable /tmp where
+# another local user could pre-create or swap the path.
+IPC_PATH = os.path.join(
+    os.environ.get("RUNTIME_DIRECTORY", "/run/a2dp-usb-bridge"), "mpv.sock")
 
 
 class Station:

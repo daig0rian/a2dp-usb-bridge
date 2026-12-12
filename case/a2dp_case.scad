@@ -1,18 +1,24 @@
 // a2dp-usb-bridge case
 // Raspberry Pi Zero W + Waveshare 1.3inch LCD HAT (240x240, joystick, 3 keys)
 //
-// Two shells held together by 4x M2.5x22 screws (pan or socket head) that
-// go up through the tray, the Pi, a spacer, the HAT and self-tap into
-// posts in the cover:
+// Two shells, made in two versions (`fasten`):
+//   "pins"    no screws: pins on the cover's posts go down through the HAT
+//             into the spacers, pins on the spacers go through the Pi into
+//             the tray's standoffs, and friction in those sockets holds the
+//             case shut (it comes apart easily: for trying things out)
+//   "screws"  4x M2.5x22 screws (pan or socket head) go up through the
+//             tray, the Pi, a spacer, the HAT and self-tap into the posts
 //
 //   tray    Pi Zero on standoffs, openings for mini-HDMI, micro-USB
 //           (data/OTG for the USB DAC + power) and the microSD card; a
 //           tongue on its rim fits a rebate inside the cover
 //   cover   LCD window, joystick hole, 3 key holes; the HAT sits inside
-//           it, so nothing in it is narrower than the HAT
+//           it, so nothing in it is narrower than the HAT; posts onto
+//           the HAT's mounting holes
 //   keys    3 plungers (flange inside the cover, press the HAT keys)
 //   joycap  cap that presses onto the joystick's 1.83 mm square stem
-//   spacers 4 tubes between Pi and HAT (header stack height)
+//   spacers 4 tubes between Pi and HAT (header stack height); in the
+//           pins version a pin below and a socket on top
 //
 // Coordinates: board frame of the Pi Zero, origin at its lower-left
 // corner seen from the top (microSD on the left, mini-HDMI/USB on the
@@ -23,15 +29,18 @@
 // sectioning its STL; the HAT's heights and the joystick's position across
 // the board were measured on a real HAT. See case/README.md.
 //
-// Select what to render with -D 'part="..."':
+// Select what to render with -D 'part="..."' (and -D 'fasten="..."'):
 //   assembly | exploded | section | tray | cover | keys | joycap |
-//   joycap_test | spacers | fit_test | plate | check
+//   joycap_test | spacers | pin_test | fit_test | plate | check
 // "plate" = every printable part laid out together (preview image only).
 // "check" = intersection of the printed parts with the board models, and
 //           of the shells with the paths the boards take going in (HAT up
 //           into the cover, Pi down into the tray); it must render empty.
 
 part = "assembly";
+fasten = "pins";   // "pins" (no screws) or "screws"
+assert(fasten == "pins" || fasten == "screws", "fasten must be \"pins\" or \"screws\"");
+screws = fasten == "screws";
 
 /* ---------- print fit ---------- */
 clr        = 0.3;   // sliding clearance (key holes)
@@ -53,14 +62,30 @@ pcb_w = 65; pcb_h = 30; pcb_r = 3;
 hat_t = 1.63;                      // HAT PCB
 hat_h = 30.2;                      // HAT is 65 x 30.2
 holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
+board_hole_d = 2.75;               // mounting holes, Pi and HAT
 
-/* ---------- tray ---------- */
-floor_t    = 4.0;
+/* ---------- screws (fasten = "screws") ---------- */
 cbore_d    = 5.4;   // screw head recess: pan or socket head, up to 5.2
 cbore_h    = 2.6;   //   across and 2.6 tall
 screw_len  = 22;    // M2.5 (or 2.6 self-tapping) screw length under the head
 screw_engage = 3.5; // shortest thread length wanted in the cover's post
 screw_d    = 2.9;   // M2.5 clearance
+post_hole_d = 2.2;  // M2.5 self-tapping into PLA/PETG
+post_skin  = 0.8;   // plastic left above the screw hole
+
+/* ---------- pins (fasten = "pins") ---------- */
+// The case is held shut by friction only, in the sockets the spacers' pins
+// go into (tray) and the cover's pins go into (spacers). Small holes print
+// a little undersize, so a socket drawn pin_fit over the pin comes out a
+// press fit; pin_test prints sockets with pin_test_fits to find yours.
+pin_d      = 2.4;   // through the boards' 2.75 mm holes
+pin_fit    = 0.15;
+pin_test_fits = [0.05, 0.10, 0.15, 0.20, 0.25];   // 1..5 notches
+pin_insert = 2.0;   // pin length inside its socket
+pin_tip    = 0.4;   // chamfer at the pin's tip and the socket's mouth
+
+/* ---------- tray ---------- */
+floor_t    = screws ? 4.0 : 2.0;   // the screw version's floor holds the heads
 standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
 seam_below_hat = 1.5;  // tray top (the seam) this far below the HAT PCB
@@ -78,8 +103,6 @@ floor_vents = true;
 top_above_hat = 5.4;   // cover top surface above the HAT PCB top
 plate_t       = 1.6;
 post_d        = 4.5;
-post_hole_d   = 2.2;   // M2.5 self-tapping into PLA/PETG
-post_skin     = 0.8;   // plastic left above the screw hole
 
 win_c     = [30.6, 14.65];   // LCD window centre
 win       = [25.5, 24.7];    // window at the plate's inner face
@@ -163,14 +186,16 @@ r_out = r_in + wall;
 // counterbore and its tip must stay inside the cover's post.
 screw_len_min = (hat_top + screw_engage) - cbore_h;
 screw_len_max = (top_z - post_skin) - cbore_h;
-assert(screw_len >= screw_len_min && screw_len <= screw_len_max,
+assert(!screws || (screw_len >= screw_len_min && screw_len <= screw_len_max),
        str("M2.5 x ", screw_len, " does not fit: it must be ", screw_len_min, " to ",
            screw_len_max, " mm long; change cbore_h (or floor_t)"));
-echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1],
+assert(pin_d <= board_hole_d - 0.3, "pins too thick for the boards' mounting holes");
+echo(str(fasten, " version, outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1],
          " x ", top_z, " mm"));
-echo(str("Pi bottom z=", pi_z, "  HAT top z=", hat_top,
-         "  screw: M2.5 x ", screw_len, " (fits ", screw_len_min, " to ",
-         screw_len_max, " mm)"));
+echo(str("Pi bottom z=", pi_z, "  HAT top z=", hat_top, "  ",
+         screws ? str("screw: M2.5 x ", screw_len, " (fits ", screw_len_min, " to ",
+                      screw_len_max, " mm)")
+                : str("pins: ", pin_d, " mm in ", pin_d + pin_fit, " mm sockets")));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", joycap_above, " mm proud"));
 
@@ -212,10 +237,12 @@ module tray() {
                 rrect(in0, in1, r_in, seam_z - 1, seam_z + lip_h + 1);
             }
         }
-        for (h = holes) {
-            translate([h[0], h[1], -1]) cylinder(d = screw_d, h = pi_z + 2);
-            translate([h[0], h[1], -0.01]) cylinder(d = cbore_d, h = cbore_h);
-        }
+        for (h = holes)
+            if (screws) {
+                translate([h[0], h[1], -1]) cylinder(d = screw_d, h = pi_z + 2);
+                translate([h[0], h[1], -0.01]) cylinder(d = cbore_d, h = cbore_h);
+            } else
+                translate([h[0], h[1], pi_z]) pin_socket();   // the spacers' pins
         ports();
         // scoop in the outer face so a fingernail reaches the card
         translate([out0[0] - 4.2, sd_y, pi_top + 0.9])
@@ -257,9 +284,12 @@ module cover() {
                 rrect(out0, out1, r_out, cover_z0, top_z);
                 cover_cavity();
             }
-            // screw posts down onto the HAT
-            for (h = holes) translate([h[0], h[1], hat_top])
+            // posts down onto the HAT; in the pins version with a pin that
+            // goes through the HAT into the spacer
+            for (h = holes) translate([h[0], h[1], hat_top]) {
                 cylinder(d = post_d, h = under_z - hat_top + 0.01);
+                if (!screws) pin(hat_t + pin_insert);
+            }
             // bezel around the LCD
             translate([win_c[0] - win[0] / 2 - bezel_w, win_c[1] - win[1] / 2 - bezel_w, bezel_z])
                 cube([win[0] + 2 * bezel_w, win[1] + 2 * bezel_w, under_z - bezel_z + 0.01]);
@@ -270,7 +300,7 @@ module cover() {
         for (y = key_ys)
             translate([key_x - key_hole[0] / 2, y - key_hole[1] / 2, under_z - 1])
                 cube([key_hole[0], key_hole[1], plate_t + 2]);
-        for (h = holes) translate([h[0], h[1], hat_top - 1])
+        if (screws) for (h = holes) translate([h[0], h[1], hat_top - 1])
             cylinder(d = post_hole_d, h = top_z - post_skin - hat_top + 1);
     }
 }
@@ -306,10 +336,45 @@ module joycap(fit = joycap_fit, notches = 0) {
     }
 }
 
+// Pins point down from z = 0; sockets go down from z = 0 (their mouth).
+module pin(len) translate([0, 0, -len]) {
+    cylinder(d1 = pin_d - 2 * pin_tip, d2 = pin_d, h = pin_tip);
+    translate([0, 0, pin_tip - 0.01]) cylinder(d = pin_d, h = len - pin_tip + 0.02);
+}
+module pin_socket(fit = pin_fit) {
+    d = pin_d + fit;
+    translate([0, 0, -(pin_insert + 0.3)]) cylinder(d = d, h = pin_insert + 0.3 + 0.01);
+    translate([0, 0, -pin_tip]) cylinder(d1 = d, d2 = d + 2 * pin_tip, h = pin_tip + 0.01);
+}
+
+// Modelled standing on the Pi. Pins version: its pin goes down through the
+// Pi into the tray's standoff, and the cover's pin comes down into its top.
 module spacer() {
     difference() {
-        cylinder(d = spacer_od, h = stack_gap);
-        translate([0, 0, -1]) cylinder(d = screw_d, h = stack_gap + 2);
+        union() {
+            cylinder(d = spacer_od, h = stack_gap);
+            if (!screws) pin(pi_t + pin_insert);
+        }
+        if (screws) translate([0, 0, -1]) cylinder(d = screw_d, h = stack_gap + 2);
+        else translate([0, 0, stack_gap]) pin_socket();
+    }
+}
+
+// A bar of sockets drawn with pin_test_fits (1..5 notches on the front
+// edge). Push a spacer's pin into each and set pin_fit to the one that
+// holds firmly but still goes in by hand.
+module pin_test() {
+    n = len(pin_test_fits);
+    pitch = 8;
+    h = pin_insert + 0.3 + 1.0;
+    difference() {
+        rrect([-4, -3.25], [(n - 1) * pitch + 4, 3.25], 1.5, 0, h);
+        for (i = [0 : n - 1]) {
+            translate([i * pitch, 0, h]) pin_socket(pin_test_fits[i]);
+            for (j = [0 : i])
+                translate([i * pitch + (j - i / 2) * 1.2 - 0.35, -3.26, h - 0.8])
+                    cube([0.7, 0.5, 1]);
+        }
     }
 }
 
@@ -336,8 +401,11 @@ module fit_test() {
 // key/switch...) do not count: the check must then come out empty.
 chk = part == "check" ? 0.05 : 0;
 module ref_box(p, s) translate(p + [chk, chk, chk]) cube(s - 2 * [chk, chk, chk]);
-module ref_pcb(h, z0, z1)
+module ref_pcb(h, z0, z1) difference() {
     rrect([chk, chk], [pcb_w - chk, h - chk], pcb_r, z0 + chk, z1 - chk);
+    for (p = holes) translate([p[0], p[1], z0 - 1])
+        cylinder(d = board_hole_d + 2 * chk, h = z1 - z0 + 2);
+}
 
 module pi_zero() {
     color("green") ref_pcb(pcb_h, pi_z, pi_top);
@@ -382,11 +450,13 @@ module assembly(explode = 0, cover_alpha = 0.55) {
     }
 }
 
-// Cut along the KEY2 / joystick / LCD-centre line, keeping the y-min half.
+// Cut along the KEY2 / joystick / LCD-centre line (or at section_y, e.g.
+// through the lower mounting holes), keeping the y-min half.
+section_y = key_ys[1];
 module section() {
     module half() intersection() {
         children();
-        translate([-50, -50, -1]) cube([200, 50 + key_ys[1], 100]);
+        translate([-50, -50, -1]) cube([200, 50 + section_y, 100]);
     }
     color(tray_col)    render() half() tray();
     color("#9ca3af")   render() half() cover();
@@ -406,7 +476,9 @@ module joycap_print(fit = joycap_fit, notches = 0) { color(part_col) render()
 module joycap_test_print()
     for (i = [0 : len(joycap_test_fits) - 1])
         translate([i * 10, 0, 0]) joycap_print(joycap_test_fits[i], i + 1);
-module spacers_print() { color(part_col) render() for (i = [0 : 3]) translate([i * 8, 0, 0]) spacer(); }
+module spacers_print() { color(part_col) render() for (i = [0 : 3]) translate([i * 8, 0, 0])
+    if (screws) spacer();
+    else translate([0, 0, stack_gap]) mirror([0, 0, 1]) spacer(); }   // socket down, pin up
 
 module plate() {
     tray_print();
@@ -425,6 +497,7 @@ else if (part == "keys")     keys_print();
 else if (part == "joycap")   joycap_print();
 else if (part == "joycap_test") joycap_test_print();
 else if (part == "spacers")  spacers_print();
+else if (part == "pin_test") color(part_col) pin_test();
 else if (part == "fit_test") fit_test();
 else if (part == "plate")    plate();
 else if (part == "check")    {

@@ -9,22 +9,33 @@ cd "$(dirname "$0")"
 SCAD=a2dp_case.scad
 mkdir -p stl images
 
-# Interference check: the printed parts must not overlap the board models
-# or block the way the boards go in, i.e. part="check" must come out empty
-# (then OpenSCAD writes no file).
+# Interference check, for both versions: the printed parts must not overlap
+# the board models or block the way the boards go in, i.e. part="check"
+# must come out empty (then OpenSCAD writes no file).
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-openscad -o "$tmp/check.stl" -D 'part="check"' "$SCAD" >"$tmp/check.log" 2>&1 || true
-if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.log"; then
-    cp "$tmp/check.stl" ./check-overlap.stl 2>/dev/null || true
-    echo "check: FAILED - parts overlap the boards (see check-overlap.stl)" >&2
-    tail -5 "$tmp/check.log" >&2
-    exit 1
-fi
-echo "check: OK (no overlap with the boards or the paths they go in by)"
+for f in pins screws; do
+    openscad -o "$tmp/check.stl" -D 'part="check"' -D "fasten=\"$f\"" "$SCAD" \
+        >"$tmp/check.log" 2>&1 || true
+    if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.log"; then
+        cp "$tmp/check.stl" ./check-overlap.stl 2>/dev/null || true
+        echo "check ($f): FAILED - parts overlap the boards (see check-overlap.stl)" >&2
+        tail -5 "$tmp/check.log" >&2
+        exit 1
+    fi
+    echo "check ($f): OK (no overlap with the boards or the paths they go in by)"
+done
 
-for p in tray cover keys joycap joycap_test spacers fit_test; do
+# parts both versions share
+for p in keys joycap joycap_test fit_test pin_test; do
     echo "== $p"
     openscad -o "stl/$p.stl" -D "part=\"$p\"" "$SCAD"
+done
+# parts that differ: stl/tray_pins.stl, stl/tray_screws.stl, ...
+for f in pins screws; do
+    for p in tray cover spacers; do
+        echo "== ${p}_$f"
+        openscad -o "stl/${p}_$f.stl" -D "part=\"$p\"" -D "fasten=\"$f\"" "$SCAD"
+    done
 done
 
 [ "${1:-}" = stl ] && exit 0
@@ -38,6 +49,11 @@ fit() { png "$1" "$2" "0,0,0,$3,0" --viewall --autocenter --projection=p; }   # 
 fit assembly  assembly  "62,0,32"
 fit exploded  exploded  "68,0,32"
 png section   section   "32.5,15,15,90,0,180,150" --projection=o   # cut at KEY2, from inside
+# through a mounting hole: the pins / the screw's way (left half)
+for f in pins screws; do
+    png "joint_$f" section "18,3.5,13,90,0,180,100" --projection=o \
+        -D "fasten=\"$f\"" -D section_y=3.5
+done
 fit cover     cover     "55,0,25"
 fit tray      tray      "55,0,25"
 fit plate     plate     "45,0,15"

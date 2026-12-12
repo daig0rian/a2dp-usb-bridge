@@ -3,10 +3,10 @@
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
   KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd)
-  KEY2  Internet radio (mpv subprocess)
+  KEY2  Internet radio (mpv subprocess; phone paused via AVRCP)
   KEY3  Stop (radio off, BT paused via AVRCP)
 
-Joystick: up/down = station (radio) / volume (BT),
+Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
           press = play/pause.
 """
@@ -67,23 +67,35 @@ class App:
         log.info("mode: BT")
 
     def to_radio(self):
+        # Modes are exclusive: the phone would otherwise keep streaming
+        # into bluealsa-aplay, which holds the USB DAC mpv needs.
+        self._pause_bt()
         self.mode = "RADIO"
         self._dirty = True
         log.info("mode: RADIO")
-        # Resolving NHK/radiko does network I/O; keep UI responsive.
-        threading.Thread(target=self._play_radio, daemon=True).start()
+        self._start_radio(self.radio.select())
 
-    def _play_radio(self):
+    def _start_radio(self, token):
+        # select() ran synchronously above, in button order; only the
+        # (possibly slow, network) start runs in a worker. A start that
+        # was superseded by a later button press does nothing.
+        threading.Thread(target=self._radio_worker, args=(token,),
+                         daemon=True).start()
+
+    def _radio_worker(self, token):
         try:
-            self.radio.play()
+            self.radio.start(token)
         except Exception:
             log.exception("radio start failed")
         self._dirty = True
 
-    def stop_all(self):
-        self.radio.stop()
+    def _pause_bt(self):
         if self.bt.status == "playing":
             self.bt.play_pause()
+
+    def stop_all(self):
+        self.radio.stop()
+        self._pause_bt()
         self.mode = "STOP"
         self._dirty = True
         log.info("mode: STOP")
@@ -103,12 +115,14 @@ class App:
         elif name == "key3":
             self.stop_all()
         elif self.mode == "RADIO":
-            if name in ("up", "left"):
-                threading.Thread(target=self._station, args=(-1,),
-                                 daemon=True).start()
-            elif name in ("down", "right"):
-                threading.Thread(target=self._station, args=(+1,),
-                                 daemon=True).start()
+            if name == "up":
+                self.change_volume(+5)
+            elif name == "down":
+                self.change_volume(-5)
+            elif name == "left":
+                self._start_radio(self.radio.select(delta=-1))
+            elif name == "right":
+                self._start_radio(self.radio.select(delta=+1))
             elif name == "press":
                 self.radio.toggle_pause()
         elif self.mode == "BT":
@@ -124,18 +138,16 @@ class App:
                 self.bt.play_pause()
         self._dirty = True
 
-    def _station(self, delta):
-        try:
-            self.radio.next_station(delta)
-        except Exception:
-            log.exception("station change failed")
-        self._dirty = True
-
     # -- display ---------------------------------------------------------
     def screen(self):
         if self.mode == "RADIO":
             st = self.radio.station
-            state = "再生中" if self.radio.playing else "停止"
+            if self.radio.connecting:
+                state = "接続中"
+            elif self.radio.playing:
+                state = "再生中"
+            else:
+                state = "停止"
             return ("RADIO", st.name, "局 %d" % (self.radio.index + 1),
                     "%s  vol %d" % (state, self.volume))
         if self.mode == "BT":
@@ -180,7 +192,7 @@ class App:
                 elif level == 1:
                     state[name] = 1
                     held_since.pop(name, None)
-                elif name in ("up", "down") and self.mode == "BT":
+                elif name in ("up", "down") and self.mode in ("BT", "RADIO"):
                     # volume key repeat while held
                     if now - held_since.get(name, now) > 0.5:
                         held_since[name] = now - 0.35

@@ -1,8 +1,11 @@
 [Unit]
-Description=a2dp-usb-bridge first boot setup (Wi-Fi / hostname)
+Description=a2dp-usb-bridge boot setup (Wi-Fi / hostname / password / SSH)
+# Runs every boot: applies what the boot-partition config asks for,
+# blanks secrets in it, and decides whether sshd may run (see
+# /usr/local/sbin/a2dp-firstboot.sh). Ordered before sshd so it never
+# starts with the default password exposed.
 After=NetworkManager.service
-Before=a2dp-usb-bridge.service
-ConditionPathExists=!/var/lib/a2dp-usb-bridge/firstboot-done
+Before=a2dp-usb-bridge.service ssh.service
 
 [Service]
 Type=oneshot

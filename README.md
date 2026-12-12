@@ -30,10 +30,21 @@ USBオーディオデバイス全般。
 2. Raspberry Pi Imager 等でSDカードに書く。
 3. 書いたSDカードのbootパーティションにある
    `a2dp-usb-bridge.conf` を編集し、Wi-FiのSSIDとパスワードを入れる。
+   SSHを使うなら `password`（または `ssh_authorized_key`）も入れる。
 4. Pi Zero Wに挿して電源ON。初回起動でWi-Fiとホスト名が設定される。
 
-SSHは有効（ユーザー `pi` / パスワード `raspberry`）。公開ネットワークで
-使う場合は必ずパスワードを変更すること。
+### SSH
+
+SSHは**初期状態では無効**。設定ファイルで次のどちらかを設定すると、
+その起動から有効になる。
+
+- `password` … ユーザー `pi` のパスワードを変更し、SSHでのパスワード
+  ログインを許可する。
+- `ssh_authorized_key` … 公開鍵を登録する。パスワードを変えていない
+  場合は鍵でのログインだけを許可する（初期パスワード `raspberry` では
+  SSHに入れない）。
+
+どちらも設定しなければSSHは無効のまま（本体はSSHなしでも使える）。
 
 ### 設定ファイル（bootパーティションの a2dp-usb-bridge.conf）
 
@@ -41,14 +52,23 @@ SSHは有効（ユーザー `pi` / パスワード `raspberry`）。公開ネッ
 [a2dp]
 wifi_ssid = your-ssid
 wifi_psk = your-password
+password = login-password
+ssh_authorized_key = ssh-ed25519 AAAA... you@pc
 hostname = a2dp-usb-bridge
 bt_name = a2dp-usb-bridge
 volume = 80
 alsa_device = default
 ```
 
-`wifi_ssid` / `wifi_psk` / `hostname` は初回起動時に反映される。
-再反映したい場合は `/var/lib/a2dp-usb-bridge/firstboot-done` を消して再起動。
+- `wifi_ssid` / `wifi_psk` / `hostname` は初回起動時に反映される。
+  Wi-Fiを変えたいときは `wifi_ssid` と `wifi_psk` を書き直して再起動すれば
+  再設定される（パスワードなしのWi-Fiの場合は
+  `/var/lib/a2dp-usb-bridge/firstboot-done` を消して再起動）。
+- `password` / `ssh_authorized_key` は起動のたびに確認して反映する。
+- **`wifi_psk` と `password` は、反映したあと設定ファイルから自動で消える**
+  （SDカードに平文で残さないため）。Wi-Fiのパスワードは
+  NetworkManager が root だけが読める場所に保存している。
+- Windowsのメモ帳で編集した改行（CRLF）でも読める。
 
 ## 操作
 
@@ -62,7 +82,10 @@ alsa_device = default
 | ジョイスティック押 | 再生/一時停止（AVRCP） | 一時停止/再開 |
 
 BluetoothはPINなしでペアリングできる（NoInputNoOutput、自動承認）。
-スマホから `a2dp-usb-bridge` を選ぶだけ。曲名・アーティスト名は
+スマホから `a2dp-usb-bridge` を選ぶだけ。受け付けるのは音声関係の
+サービス（A2DP / AVRCP）だけで、それ以外の接続要求は拒否する。
+近くにいれば誰でもペアリングして音を流せる点は、一般的なBluetooth
+スピーカーと同じ。曲名・アーティスト名は
 AVRCPで取得してLCDに表示する。
 
 モードは排他（同時再生はしない）。Pi Zero WはWi-FiとBluetoothで

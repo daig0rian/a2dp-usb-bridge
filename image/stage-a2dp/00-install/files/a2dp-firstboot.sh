@@ -1,27 +1,67 @@
 #!/bin/sh
-# First boot: apply Wi-Fi + hostname from the boot-partition config
-# (/boot/firmware/a2dp-usb-bridge.conf), then mark done so this runs
-# only once. Editing the conf later + deleting the marker re-applies.
-set -eu
+# Boot-time setup from the boot-partition config
+# (/boot/firmware/a2dp-usb-bridge.conf). Runs on every boot, before
+# sshd, and only acts on what the file asks for:
+#
+#   wifi_ssid / wifi_psk  create the Wi-Fi connection on first boot, and
+#                         again whenever a wifi_psk is written into the
+#                         file; wifi_psk is then blanked in the file
+#   hostname              applied on first boot
+#   password              sets the login user's password, then is
+#                         blanked in the file
+#   ssh_authorized_key    added to the login user's authorized_keys
+#
+# SSH stays off unless a password was set this way or a public key is
+# installed; with only a key, password logins are refused. So an
+# untouched image never exposes the default pi/raspberry login on the
+# network, and secrets don't stay readable on the FAT boot partition.
+#
+# Paths can be overridden through the environment (used by tests).
+set -u
 
-CONF=/boot/firmware/a2dp-usb-bridge.conf
-[ -f "$CONF" ] || CONF=/boot/a2dp-usb-bridge.conf
+CONF=${A2DP_CONF:-/boot/firmware/a2dp-usb-bridge.conf}
+if [ -z "${A2DP_CONF:-}" ] && [ ! -f "$CONF" ]; then
+    CONF=/boot/a2dp-usb-bridge.conf
+fi
+STATE=${A2DP_STATE_DIR:-/var/lib/a2dp-usb-bridge}
+HOSTS=${A2DP_HOSTS:-/etc/hosts}
+# 00- so it is read before any other drop-in: for sshd the first value
+# obtained for an option wins.
+SSHD_DROPIN=${A2DP_SSHD_DROPIN:-/etc/ssh/sshd_config.d/00-a2dp-usb-bridge.conf}
 
-get() {  # get key -> value (INI, tolerant of spaces)
+log() { echo "a2dp-firstboot: $*"; }
+
+get() {  # get key -> value (INI; tolerant of spaces and CRLF line ends)
     [ -f "$CONF" ] || return 0
-    sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$CONF" | head -n1
+    tr -d '\r' < "$CONF" |
+        sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" |
+        head -n1 | sed 's/[[:space:]]*$//'
 }
 
-SSID=$(get wifi_ssid)
-PSK=$(get wifi_psk)
-HOSTNAME_NEW=$(get hostname)
+blank() {  # blank key: keep the "key =" line, drop its value
+    sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" "$CONF" && sync
+}
 
-if [ -n "$HOSTNAME_NEW" ]; then
+mkdir -p "$STATE"
+first_boot=0
+[ -f "$STATE/firstboot-done" ] || first_boot=1
+
+# Login user = the image's first user (uid 1000, "pi").
+LOGIN_USER=$(getent passwd 1000 | cut -d: -f1)
+LOGIN_HOME=$(getent passwd 1000 | cut -d: -f6)
+
+# --- hostname (first boot) ---------------------------------------------
+HOSTNAME_NEW=$(get hostname)
+if [ "$first_boot" = 1 ] && [ -n "$HOSTNAME_NEW" ]; then
     hostnamectl set-hostname "$HOSTNAME_NEW" || true
-    sed -i "s/127.0.1.1.*/127.0.1.1\t$HOSTNAME_NEW/" /etc/hosts || true
+    sed -i "s/127.0.1.1.*/127.0.1.1\t$HOSTNAME_NEW/" "$HOSTS" || true
 fi
 
-if [ -n "$SSID" ]; then
+# --- Wi-Fi ---------------------------------------------------------------
+SSID=$(get wifi_ssid)
+PSK=$(get wifi_psk)
+if [ -n "$SSID" ] && { [ -n "$PSK" ] || [ "$first_boot" = 1 ]; }; then
+    log "configuring Wi-Fi '$SSID'"
     # NetworkManager is the default on current Raspberry Pi OS.
     nmcli connection delete a2dp-wifi >/dev/null 2>&1 || true
     if [ -n "$PSK" ]; then
@@ -30,9 +70,70 @@ if [ -n "$SSID" ]; then
     else
         nmcli connection add type wifi con-name a2dp-wifi ssid "$SSID"
     fi
-    nmcli connection modify a2dp-wifi connection.autoconnect yes
-    nmcli connection up a2dp-wifi || true
+    if [ $? -eq 0 ]; then
+        nmcli connection modify a2dp-wifi connection.autoconnect yes
+        nmcli --wait 30 connection up a2dp-wifi || true
+        # NetworkManager keeps the key (root-only); drop the plain-text
+        # copy from the boot partition.
+        if [ -n "$PSK" ]; then
+            blank wifi_psk
+        fi
+    else
+        log "creating the Wi-Fi connection failed; keeping wifi_psk"
+    fi
 fi
 
-mkdir -p /var/lib/a2dp-usb-bridge
-touch /var/lib/a2dp-usb-bridge/firstboot-done
+# --- login password ------------------------------------------------------
+PASSWORD=$(get password)
+if [ -n "$PASSWORD" ] && [ -n "$LOGIN_USER" ]; then
+    if printf '%s:%s\n' "$LOGIN_USER" "$PASSWORD" | chpasswd; then
+        touch "$STATE/password-set"
+        blank password
+        log "password for $LOGIN_USER updated"
+    else
+        log "setting the password failed"
+    fi
+fi
+
+# --- SSH public key ------------------------------------------------------
+KEY=$(get ssh_authorized_key)
+if [ -n "$KEY" ] && [ -n "$LOGIN_HOME" ]; then
+    mkdir -p "$LOGIN_HOME/.ssh"
+    touch "$LOGIN_HOME/.ssh/authorized_keys"
+    if ! grep -qxF "$KEY" "$LOGIN_HOME/.ssh/authorized_keys"; then
+        printf '%s\n' "$KEY" >> "$LOGIN_HOME/.ssh/authorized_keys"
+        log "SSH key added for $LOGIN_USER"
+    fi
+    chmod 700 "$LOGIN_HOME/.ssh"
+    chmod 600 "$LOGIN_HOME/.ssh/authorized_keys"
+    chown -R "$LOGIN_USER:" "$LOGIN_HOME/.ssh"
+fi
+
+# --- SSH policy ----------------------------------------------------------
+if [ -f "$STATE/password-set" ]; then
+    rm -f "$SSHD_DROPIN"
+    ssh_on=1
+    log "SSH on (password changed)"
+elif [ -n "$LOGIN_HOME" ] && [ -s "$LOGIN_HOME/.ssh/authorized_keys" ]; then
+    mkdir -p "$(dirname "$SSHD_DROPIN")"
+    printf '%s\n' \
+        "# a2dp-usb-bridge: default password unchanged, keys only" \
+        "PasswordAuthentication no" \
+        "KbdInteractiveAuthentication no" > "$SSHD_DROPIN"
+    ssh_on=1
+    log "SSH on (public key only; default password not accepted)"
+else
+    rm -f "$SSHD_DROPIN"
+    ssh_on=0
+    log "SSH off (set password or ssh_authorized_key to enable)"
+fi
+# --no-block: this unit is ordered before ssh.service.
+if [ "$ssh_on" = 1 ]; then
+    systemctl enable ssh.service || true
+    systemctl reload-or-restart --no-block ssh.service || true
+else
+    systemctl disable --now --no-block ssh.service ssh.socket \
+        >/dev/null 2>&1 || true
+fi
+
+touch "$STATE/firstboot-done"

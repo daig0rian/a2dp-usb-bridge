@@ -13,7 +13,9 @@ FIRST_USER_NAME=pi
 FIRST_USER_PASS=raspberry
 # Headless: don't force the rename-user wizard on first boot.
 DISABLE_FIRST_BOOT_USER_RENAME=1
-ENABLE_SSH=1
+# SSH starts disabled; a2dp-firstboot.sh enables it once a password
+# or public key is set from the boot-partition config.
+ENABLE_SSH=0
 # Lite base (stage2) + our stage. No desktop.
 STAGE_LIST="stage0 stage1 stage2 stage-a2dp"
 # Keep the image small; first boot expands the rootfs.

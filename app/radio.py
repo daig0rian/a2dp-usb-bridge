@@ -7,26 +7,30 @@ change. Streams are plain Icecast MP3 at 128 kbps on several mirror
 servers; a reconnect moves on to the next mirror.
 
 Playback is an mpv subprocess pinned to ALSA at 48 kHz (the CM108 in
-the target amp only does 16bit/48kHz). Volume/pause go through mpv's
-JSON IPC socket so station changes are the only restarts.
+the target amp only does 16bit/48kHz). Launching mpv takes the Zero W
+several seconds of CPU time, so one mpv is launched at start-up and
+stays: stations, volume and pause all go through its JSON IPC socket.
+With nothing to play it idles with the sound card closed, which leaves
+the USB DAC to bluealsa-aplay. An mpv that died or does not answer is
+replaced.
 
 Threading: the UI calls select()/stop() synchronously (they are quick)
-and runs start() in a worker thread because resolving a station can do
-network I/O. Every select()/stop() bumps a generation counter; start()
-only launches mpv if its token is still current, so a slow, stale start
-can never begin playing after the user switched station or mode.
+and runs start() in a worker thread because mpv may still be launching.
+Every select()/stop() bumps a generation counter; start() only plays if
+its token is still current, so a slow, stale start can never begin
+playing after the user switched station or mode.
 
-Reconnect: the UI loop calls poll() a few times per second. If mpv
-exits while we think we are playing, or a start fails (e.g.
-network down), a reconnect is scheduled with back-off (RETRY_DELAYS);
-poll() hands back a start token once it is due. After the last delay we
-give up and report "failed" until the user picks a station again.
-Playing steadily for STABLE_SECS resets the back-off.
+Reconnect: if a stream ends or does not open (mpv goes idle), or mpv
+dies, a reconnect is scheduled with back-off (RETRY_DELAYS). The UI loop
+calls poll() a few times per second, which hands back a start token once
+it is due. After the last delay we give up and report "failed" until the
+user picks a station again. Playing steadily for STABLE_SECS resets the
+back-off.
 
-A running process does not mean sound: a stream can take a while to
-start, and it can stall. While they run, a watcher thread asks mpv
-once a second whether audio is really going out; until it is, the state
-stays "connecting" and the STABLE_SECS clock does not run.
+A loaded stream does not mean sound: it can take a while to start, and
+it can stall. While one is loaded, a watcher thread asks mpv once a
+second whether audio is really going out; until it is, the state stays
+"connecting" and the STABLE_SECS clock does not run.
 """
 
 import json
@@ -46,7 +50,8 @@ CHANNELS_URL = "https://api.somafm.com/channels.json"
 MIRRORS = ("ice6", "ice4", "ice2", "ice5")
 LIST_RETRY_DELAYS = (10, 30, 60, 300)   # seconds; then every 300 s
 SETTLE_SECS = 0.3   # wait before starting: skipping through stations
-                    # does not start a player for each one passed
+                    # does not connect to each one passed
+MPV_READY_SECS = 30  # longest wait for a new mpv to answer
 # mpv's control socket. /run/a2dp-usb-bridge is the service's
 # RuntimeDirectory (root-only, 0700), not world-writable /tmp where
 # another local user could pre-create or swap the path.
@@ -144,9 +149,9 @@ class RadioPlayer:
         self.alsa_device = alsa_device
         self.volume = volume
         self.index = 0
-        self.procs = []          # [mpv] while playing
-        self.playing = False
-        self.connecting = False  # between select() and mpv start
+        self._mpv = None         # the mpv process, playing or idle
+        self.playing = False     # a stream is loaded
+        self.connecting = False  # between select() and loading a stream
         self.retry_at = None     # monotonic time a reconnect is due
         self.failed = False      # gave up reconnecting
         self._retries = 0
@@ -160,6 +165,10 @@ class RadioPlayer:
         self.stations = list(STATIONS)
         threading.Thread(target=self._refresh_stations, daemon=True,
                          name="stations").start()
+        try:
+            self._launch_locked()   # ready before the radio is wanted
+        except OSError as exc:
+            log.warning("radio: cannot launch mpv: %s", exc)
 
     @property
     def station(self):
@@ -235,7 +244,7 @@ class RadioPlayer:
             self.connecting = False
 
     def poll(self):
-        """Call periodically from the UI thread. Detects a player that
+        """Call periodically from the UI thread. Detects an mpv that
         died and returns a start() token when a reconnect is due, else
         None. Never blocks: skips the check if the lock is busy."""
         if not self._lock.acquire(blocking=False):
@@ -243,11 +252,11 @@ class RadioPlayer:
         try:
             now = time.monotonic()
             if self.playing:
-                codes = [p.poll() for p in self.procs]
-                if any(c is not None for c in codes):
+                code = self._mpv.poll()
+                if code is not None:
                     self._stop_locked()
                     self._schedule_retry_locked(
-                        "player exited (exit codes %s)" % codes)
+                        "mpv exited (exit code %s)" % code)
                 elif (self._retries and self._audio_since is not None
                       and now - self._audio_since > self.STABLE_SECS):
                     self._retries = 0
@@ -278,37 +287,67 @@ class RadioPlayer:
     def start(self, token):
         """Play the station chosen by select(), after a short pause in
         case another button press supersedes it; then does nothing."""
+        asked = time.monotonic()
         time.sleep(SETTLE_SECS)
+        ready = self._wait_for_mpv(token)
         with self._lock:
             if token != self._gen:
                 return False
             station = self.station
             url = station.url(self._retries)
             log.info("radio: playing %s -> %s", station.name, url)
-            try:
-                self._spawn_locked(url)
-            except OSError as exc:
-                log.exception("radio: starting player failed")
+            # Pause and volume outlive a stream, so set them each time.
+            if not (ready
+                    and self._command("set_property", "pause", False)
+                    and self._command("set_property", "volume", self.volume)
+                    and self._command("loadfile", url)):
+                self._kill_locked()
                 self._stop_locked()
-                self._schedule_retry_locked("spawn failed: %s" % exc)
+                self._schedule_retry_locked("mpv does not answer")
                 return False
             self.connecting = False
             self.playing = True
-            threading.Thread(target=self._watch_audio, args=(token,),
+            threading.Thread(target=self._watch_audio, args=(token, asked),
                              daemon=True).start()
             return True
 
-    def _watch_audio(self, token):
+    def _wait_for_mpv(self, token):
+        """Launch mpv if there is none and wait until it answers. The
+        lock is not held while waiting, so buttons keep working. Returns
+        False if it does not answer or the start was superseded."""
+        deadline = time.monotonic() + MPV_READY_SECS
+        while time.monotonic() < deadline:
+            with self._lock:
+                if token != self._gen:
+                    return False
+                try:
+                    if self._mpv is None or self._mpv.poll() is not None:
+                        self._launch_locked()
+                except OSError as exc:
+                    log.error("radio: cannot launch mpv: %s", exc)
+                    return False
+            if self._get_property("idle-active") is not None:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def _watch_audio(self, token, asked):
         """Thread: track whether sound is coming out, until this playback
         stops or is superseded. Polls often until the first sound, so the
         screen says "playing" as soon as it can be heard."""
-        spawned = time.monotonic()
         heard = False
         while True:
+            # Idle although a stream was loaded: it ended or never opened.
+            ended = self._get_property("idle-active") is True
             audio = self._query_audio()
             info = self._query_stream_info() if audio == "playing" else None
             with self._lock:
                 if token != self._gen or not self.playing:
+                    return
+                if ended:
+                    self._stop_locked()
+                    self._schedule_retry_locked("stream ended" if heard
+                                                else "stream did not open")
                     return
                 if audio != self._audio:
                     self._played = self.elapsed
@@ -320,7 +359,7 @@ class RadioPlayer:
                 if audio == "playing" and not heard:
                     heard = True
                     log.info("radio: sound after %.1fs",
-                             time.monotonic() - spawned)
+                             time.monotonic() - asked)
                 if audio is None:
                     self._audio_since = None
                 elif self._audio_since is None:
@@ -334,9 +373,9 @@ class RadioPlayer:
     def next_station(self, delta=1):
         return self.start(self.select(delta=delta))
 
-    # -- processes -----------------------------------------------------
-    def _mpv_cmd(self, source):
-        return ["mpv", "--no-video", "--really-quiet",
+    # -- the mpv process -----------------------------------------------
+    def _mpv_cmd(self):
+        return ["mpv", "--idle=yes", "--no-video", "--really-quiet",
                 "--ao=alsa",
                 "--audio-device=alsa/%s" % self.alsa_device,
                 "--audio-samplerate=48000",
@@ -347,29 +386,32 @@ class RadioPlayer:
                 "--load-scripts=no", "--ytdl=no",
                 "--volume=%d" % self.volume,
                 "--cache=yes", "--cache-secs=10",
-                "--input-ipc-server=%s" % IPC_PATH,
-                source]
+                "--input-ipc-server=%s" % IPC_PATH]
 
-    def _spawn_locked(self, url):
+    def _launch_locked(self):
         try:
             os.unlink(IPC_PATH)
         except OSError:
             pass
-        mpv = subprocess.Popen(
-            self._mpv_cmd(url), stdin=subprocess.DEVNULL,
+        self._mpv = subprocess.Popen(
+            self._mpv_cmd(), stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.procs = [mpv]
+
+    def _kill_locked(self):
+        if self._mpv is None:
+            return
+        self._mpv.terminate()
+        try:
+            self._mpv.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self._mpv.kill()
+            self._mpv.wait()
+        self._mpv = None
 
     def _stop_locked(self):
-        for proc in self.procs:
-            proc.terminate()
-        for proc in self.procs:
-            try:
-                proc.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-        self.procs = []
+        # Must end in silence: an mpv that does not obey is killed.
+        if self.playing and not self._command("stop"):
+            self._kill_locked()
         self.playing = False
         self._audio = None
         self._audio_since = None
@@ -394,6 +436,10 @@ class RadioPlayer:
         except (OSError, ValueError) as exc:
             log.debug("mpv IPC failed: %s", exc)
         return None
+
+    def _command(self, *command):
+        """Send a command; return whether mpv carried it out."""
+        return (self._ipc(command) or {}).get("error") == "success"
 
     def _get_property(self, name):
         return (self._ipc(["get_property", name]) or {}).get("data")

@@ -13,7 +13,7 @@ stage=image/stage-a2dp/00-install
 # The same layout as in the image build: files/ with app, alsa, systemd.
 # Line endings are normalized because a Windows checkout may have CRLF.
 tar -cf - --exclude=__pycache__ app alsa systemd \
-	-C "$stage" 00-packages -C files . |
+	-C "$stage" 00-packages-nr -C files . |
 	ssh "$host" 'rm -rf ~/.a2dp-install && mkdir ~/.a2dp-install &&
 		cd ~/.a2dp-install && tar -xf - &&
 		find . -type f -exec sed -i "s/\r$//" {} +'

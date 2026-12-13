@@ -18,15 +18,18 @@ put() {  # put <mode> <source> <target>
 }
 
 # --- packages (the image build has installed them already) ------------
+# Without recommended packages, as pi-gen does for a *-packages-nr list:
+# mpv would bring in GPU drivers and desktop parts that are never used.
 missing=""
-for pkg in $(tr -d '\r' < 00-packages); do
+for pkg in $(tr -d '\r' < 00-packages-nr); do
 	dpkg-query -W -f='${db:Status-Abbrev}\n' "$pkg" 2>/dev/null |
 		grep -q '^ii' || missing="$missing $pkg"
 done
 if [ -n "$missing" ]; then
 	echo "installing packages:$missing"
 	apt-get update -q
-	DEBIAN_FRONTEND=noninteractive apt-get install -y -q $missing
+	DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
+		--no-install-recommends $missing
 fi
 
 # --- ALSA: the tap plugin for the spectrum analyzer -------------------

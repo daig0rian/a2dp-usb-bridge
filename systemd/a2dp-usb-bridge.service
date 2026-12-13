@@ -1,7 +1,8 @@
 [Unit]
 Description=a2dp-usb-bridge UI / mode manager
-After=network-online.target bluetooth.service bluealsa.service
-Wants=network-online.target
+# Not after the network, which takes long to come up: Bluetooth does without
+# it, and the radio tries again until it is there.
+After=bluetooth.service bluealsa.service
 
 [Service]
 Type=simple

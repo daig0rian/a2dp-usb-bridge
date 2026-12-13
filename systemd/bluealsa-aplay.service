@@ -12,4 +12,7 @@ Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=multi-user.target
+# Started together with bluetoothd and bluealsa once the adapter is there, so
+# that After= puts them in order. From multi-user.target this would pull in
+# bluealsa before bluetoothd can run.
+WantedBy=bluetooth.target

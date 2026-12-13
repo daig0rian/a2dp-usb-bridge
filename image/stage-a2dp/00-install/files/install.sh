@@ -123,15 +123,47 @@ grep -q '^Class' main.conf ||
 	sed -i '/^\[General\]/a Class = 0x200414' main.conf
 put 644 main.conf /etc/bluetooth/main.conf
 
+# --- leave out what this device has no use for ------------------------
+# To shorten the boot and to not disturb the sound.
+# cloud-init looks for setup instructions on every boot, for 30 s; here
+# a2dp-firstboot.sh does that job.
+echo "a2dp-firstboot.sh sets this device up" > cloud-init.disabled
+put 644 cloud-init.disabled /etc/cloud/cloud-init.disabled
+# Swap compressed in memory, without a file on the SD card behind it.
+put 644 swap.conf /etc/rpi/swap.conf.d/a2dp-usb-bridge.conf
+# "systemctl list-unit-files --state=masked" lists these, "systemctl unmask"
+# brings one back:
+#   getty@tty1                  login prompt; would clear the boot messages
+#   sshswitch                   SSH by a file on the boot partition;
+#                               a2dp-firstboot.sh decides about SSH
+#   udisks2                     USB sticks and the like on desktops
+#   rpi-eeprom-update           Pi 4 and later
+#   e2scrub_*                   file systems on LVM
+#   apt-daily*, man-db, cron    jobs that could run during playback; cron has
+#                               none of its own
+mask=""
+for unit in getty@tty1.service sshswitch.service udisks2.service \
+	rpi-eeprom-update.service e2scrub_reap.service e2scrub_all.timer \
+	apt-daily.timer apt-daily-upgrade.timer man-db.timer cron.service; do
+	[ "$(systemctl is-enabled $unit 2>/dev/null)" = masked ] ||
+		mask="$mask $unit"
+done
+if [ -n "$mask" ]; then
+	systemctl mask $mask
+	changed="$changed masked:$mask"
+fi
+
 # --- services ---------------------------------------------------------
-# No login prompt on the console: it would clear the boot messages.
-[ "$(systemctl is-enabled getty@tty1.service 2>/dev/null)" = masked ] ||
-	systemctl mask getty@tty1.service
 # Enabling a unit and daemon-reload take about 15 s each on a Zero W, so
 # both only happen when needed.
 for unit in bluetooth bluealsa bluealsa-aplay a2dp-usb-bridge firstboot; do
-	systemctl --quiet is-enabled $unit.service ||
-		systemctl enable $unit.service
+	case "$changed " in
+	*" /etc/systemd/system/$unit.service "*)
+		systemctl reenable $unit.service ;;     # [Install] may differ
+	*)
+		systemctl --quiet is-enabled $unit.service ||
+			systemctl enable $unit.service ;;
+	esac
 done
 
 [ -d /run/systemd/system ] || exit 0    # image build: nothing is running
@@ -155,7 +187,7 @@ case "$changed" in
 esac
 systemctl restart $restart
 case "$changed" in
-*$boot/*|*$modules*)
+*$boot/*|*$modules*|*/etc/cloud/*|*/etc/rpi/*|*masked:*|*/system/*.service*)
 	sync
 	echo "reboot to apply the changed boot settings: sudo reboot" ;;
 esac

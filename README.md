@@ -103,7 +103,8 @@ Pi Zero W と LCD HAT をまとめて収める3Dプリント用のケースを `
 
 1. GitHub Releases（またはActionsのArtifacts）から
    `*-a2dp-usb-bridge.img.xz` をダウンロードする。
-2. Raspberry Pi Imager 等でSDカードに書く。
+2. Raspberry Pi Imager 等でSDカードに書く。Imager の「カスタマイズ」で
+   入れた設定は使われない（設定は次の手順のファイルで行う）。
 3. 書いたSDカードのbootパーティションにある
    `a2dp-usb-bridge.conf` を編集し、Wi-FiのSSIDとパスワードを入れる。
    SSHを使うなら `password`（または `ssh_authorized_key`）も入れる。
@@ -220,6 +221,10 @@ app/radio.py … 局リスト（SomaFMから取得）、mpv制御
 
 LCDはカーネルのドライバ（fbtft）が動かす。Linuxのコンソールの表示先も
 LCDにしてあり（HDMIには出ない）、アプリは動いている間だけ画面を借りる。
+
+起動を短くし、再生の邪魔をしないように、使わないサービスは止めてある。
+一覧は `systemctl list-unit-files --state=masked` で見られ、
+`sudo systemctl unmask 名前` で戻せる（次の起動から動く）。
 
 ## 変更を実機で試す
 

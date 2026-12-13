@@ -11,6 +11,7 @@ Joystick: up/down = volume (both modes, repeats while held),
           press = play/pause.
 """
 
+import glob
 import logging
 import subprocess
 import threading
@@ -49,6 +50,16 @@ def set_alsa_volume(percent):
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
         if rc == 0:
             return
+
+
+def wait_for_sound_card():
+    """Return once there is a sound card and systemd has restored the volume
+    the card had before. At boot the app can be earlier than both."""
+    while not glob.glob("/dev/snd/controlC*"):
+        time.sleep(1)
+    while subprocess.run(["systemctl", "is-active", "--quiet",
+                          "sound.target"]).returncode != 0:
+        time.sleep(1)
 
 
 class App:
@@ -102,6 +113,10 @@ class App:
         if subprocess.run(["systemctl", "poweroff"]).returncode != 0:
             log.error("powering off failed")
             self.mode = "STOP"
+
+    def _init_volume(self):
+        wait_for_sound_card()
+        set_alsa_volume(self.volume)
 
     def change_volume(self, delta):
         self.volume = max(0, min(100, self.volume + delta))
@@ -206,7 +221,7 @@ class App:
 
     # -- main loop -------------------------------------------------------
     def run(self):
-        set_alsa_volume(self.volume)
+        threading.Thread(target=self._init_volume, daemon=True).start()
         self.ui.start()
         if not _GPIO:
             while True:            # headless: no buttons to watch

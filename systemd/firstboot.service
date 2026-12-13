@@ -5,7 +5,7 @@ Description=a2dp-usb-bridge boot setup (Wi-Fi / hostname / password / SSH)
 # /usr/local/sbin/a2dp-firstboot.sh). Ordered before sshd so it never
 # starts with the default password exposed.
 After=NetworkManager.service
-Before=a2dp-usb-bridge.service ssh.service
+Before=ssh.service
 
 [Service]
 Type=oneshot

@@ -127,13 +127,19 @@ else
     ssh_on=0
     log "SSH off (set password or ssh_authorized_key to enable)"
 fi
+# Only enabled or disabled when that changes anything: systemd then reloads
+# everything, which on a Zero W held up the boot for 40 s.
 # --no-block: this unit is ordered before ssh.service.
 if [ "$ssh_on" = 1 ]; then
-    systemctl enable ssh.service || true
+    systemctl --quiet is-enabled ssh.service ||
+        systemctl enable ssh.service || true
     systemctl reload-or-restart --no-block ssh.service || true
 else
-    systemctl disable --now --no-block ssh.service ssh.socket \
-        >/dev/null 2>&1 || true
+    for unit in ssh.service ssh.socket; do
+        systemctl --quiet is-enabled $unit 2>/dev/null &&
+            systemctl disable $unit >/dev/null 2>&1
+    done
+    systemctl stop --no-block ssh.service ssh.socket >/dev/null 2>&1 || true
 fi
 
 touch "$STATE/firstboot-done"

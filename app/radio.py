@@ -4,12 +4,6 @@ Sources:
   * SomaFM       - plain Icecast MP3 URLs, no auth.
   * NHK らじる★らじる - HLS URLs change occasionally, so resolve the
                    Tokyo area URLs from NHK's config XML at play time.
-  * radiko       - streamlink's radiko plugin handles auth1/auth2.
-                   The HLS playlist and segments need the
-                   X-Radiko-AuthToken header, which only streamlink
-                   knows, so streamlink fetches the stream itself and
-                   pipes it into mpv's stdin. Area is judged by IP
-                   (Tokyo assumed).
 
 Playback is an mpv subprocess pinned to ALSA at 48 kHz (the CM108 in
 the target amp only does 16bit/48kHz). Volume/pause go through mpv's
@@ -21,15 +15,15 @@ network I/O. Every select()/stop() bumps a generation counter; start()
 only launches mpv if its token is still current, so a slow, stale start
 can never begin playing after the user switched station or mode.
 
-Reconnect: the UI loop calls poll() a few times per second. If mpv (or
-streamlink) exits while we think we are playing, or a start fails (e.g.
+Reconnect: the UI loop calls poll() a few times per second. If mpv
+exits while we think we are playing, or a start fails (e.g.
 network down), a reconnect is scheduled with back-off (RETRY_DELAYS);
 poll() hands back a start token once it is due. After the last delay we
 give up and report "failed" until the user picks a station again.
 Playing steadily for STABLE_SECS resets the back-off.
 
-Running processes do not mean sound: radiko takes tens of seconds to
-start, and a stream can stall. While they run, a watcher thread asks mpv
+A running process does not mean sound: a stream can take a while to
+start, and it can stall. While they run, a watcher thread asks mpv
 once a second whether audio is really going out; until it is, the state
 stays "connecting" and the STABLE_SECS clock does not run.
 """
@@ -57,18 +51,15 @@ IPC_PATH = os.path.join(
 class Station:
     def __init__(self, name, kind, ref):
         self.name = name      # display name
-        self.kind = kind      # 'url' | 'nhk' | 'radiko'
-        self.ref = ref        # URL / 'r1hls'... / radiko station id
+        self.kind = kind      # 'url' | 'nhk'
+        self.ref = ref        # URL / 'r1hls'...
 
     def resolve(self):
-        """Return a URL to play (may do network I/O). For radiko this is
-        the page URL handed to streamlink, not a stream URL."""
+        """Return a URL to play (may do network I/O)."""
         if self.kind == "url":
             return self.ref
         if self.kind == "nhk":
             return _nhk_url(self.ref)
-        if self.kind == "radiko":
-            return "https://radiko.jp/#!/live/%s" % self.ref
         raise ValueError(self.kind)
 
 
@@ -82,11 +73,6 @@ STATIONS = [
     Station("NHK R1 東京", "nhk", "r1hls"),
     Station("NHK R2", "nhk", "r2hls"),
     Station("NHK FM 東京", "nhk", "fmhls"),
-    Station("TBSラジオ", "radiko", "TBS"),
-    Station("文化放送", "radiko", "QRR"),
-    Station("ニッポン放送", "radiko", "LFR"),
-    Station("TOKYO FM", "radiko", "FMT"),
-    Station("J-WAVE", "radiko", "FMJ"),
 ]
 
 
@@ -114,7 +100,7 @@ class RadioPlayer:
         self.alsa_device = alsa_device
         self.volume = volume
         self.index = 0
-        self.procs = []          # [mpv] or [streamlink, mpv]
+        self.procs = []          # [mpv] while playing
         self.playing = False
         self.connecting = False  # between select() and mpv start
         self.retry_at = None     # monotonic time a reconnect is due
@@ -298,25 +284,10 @@ class RadioPlayer:
             os.unlink(IPC_PATH)
         except OSError:
             pass
-        if station.kind == "radiko":
-            # streamlink adds the auth token header to every HLS request
-            # and writes the raw stream to stdout. Its stderr goes to the
-            # service journal for debugging.
-            sl = subprocess.Popen(
-                ["streamlink", "--stdout", "--loglevel", "warning",
-                 url, "best"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
-            mpv = subprocess.Popen(
-                self._mpv_cmd("-"), stdin=sl.stdout,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            # Drop our copy so streamlink gets SIGPIPE if mpv exits.
-            sl.stdout.close()
-            self.procs = [sl, mpv]
-        else:
-            mpv = subprocess.Popen(
-                self._mpv_cmd(url), stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.procs = [mpv]
+        mpv = subprocess.Popen(
+            self._mpv_cmd(url), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs = [mpv]
 
     def _stop_locked(self):
         for proc in self.procs:

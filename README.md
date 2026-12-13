@@ -144,8 +144,6 @@ AVRCPで取得してLCDに表示する。
 - SomaFM: Boot Liquor / Illinois Street Lounge / Groove Salad
 - NHKらじる★らじる: R1東京 / R2 / FM東京
   （HLS URLは起動時にNHKの設定XMLから解決するので、URL変更に追従する）
-- radiko（東京エリア想定、streamlinkが認証を処理）:
-  TBSラジオ / 文化放送 / ニッポン放送 / TOKYO FM / J-WAVE
 
 局の追加・変更は `app/radio.py` の `STATIONS` を編集。
 
@@ -163,7 +161,7 @@ app/spectrum.py … スペクトラムアナライザーの計算
 app/lcd.py … LCDへの転送
 alsa/pcm_a2dptap.c … 再生中の音を表示用に控えるALSAプラグイン（音はそのまま通す）
 app/bluetooth.py … ペアリングエージェント、AVRCP（曲名取得・再生制御）
-app/radio.py … 局リスト、NHK/radikoのURL解決、mpv制御
+app/radio.py … 局リスト、NHKのURL解決、mpv制御
 ```
 
 音声経路にPulseAudio/PipeWireは挟まない（ALSA直結）のでZero Wでも軽い。
@@ -224,8 +222,6 @@ pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る�
     自動でつなぎ直し、再生中だった曲は続きから鳴る。
 - 出力は48kHz固定（CM108の仕様に合わせたもの）。44.1kHz素材は
   リサンプルされる。
-- radikoはIPでエリア判定されるため、東京以外では局構成が変わる/
-  聴けない局がある。エリアフリー（有料）には非対応。
 - LCDの文字は GNU Unifont。絵文字は表示できない。
 - `alsa_device` を `default` 以外にすると、ラジオではスペクトラム
   アナライザーが動かない（音は出る）。

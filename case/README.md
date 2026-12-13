@@ -60,31 +60,45 @@ HAT を前面パネルとして立て、その後ろに Pi を寝かせて収め
 
 ![印刷パーツ一覧](images/plate.png)
 
-PrusaSlicer 2.7 で「Original Prusa MINI & MINI+」「0.20mm QUALITY @MINI」
-＋外周 3 にしてスライスした結果（PLA）:
+PrusaSlicer 2.7 で「Original Prusa MINI & MINI+ Input Shaper」
+「0.20mm SPEED @MINIIS 0.4」「Prusament PLA @MINIIS」＋外周 3 にして
+スライスした結果:
 
 | パーツ | ファイル | 向き（出力済み） | 時間 | 重さ |
 |---|---|---|---|---|
-| トレイ | `stl/tray.stl` | 脚を下 | 1時間19分 | 14.5 g |
-| カバー | `stl/cover.stl` | 前面を下 | 1時間59分 | 19.8 g |
-| キー ×3 | `stl/keys.stl` | つばを下 | 5分 | 0.5 g |
-| ジョイスティックキャップ | `stl/joycap.stl` | 天面を下 | 3分 | 0.2 g |
-| スペーサー ×4 | `stl/spacers.stl` | そのまま | 3分 | 0.3 g |
-| キャップのサイズ違い ×5 | `stl/joycap_test.stl` | 天面を下 | 8分 | 0.8 g |
-| ねじの下穴テスト | `stl/screw_test.stl` | そのまま | 12分 | 1.7 g |
-| フィットテスト板 | `stl/fit_test.stl` | そのまま | 15分 | 2.6 g |
+| トレイ | `stl/tray.stl` | 脚を下 | 54分 | 14.4 g |
+| カバー | `stl/cover.stl` | 前面を下 | 1時間3分 | 19.8 g |
+| キー ×3 | `stl/keys.stl` | つばを下 | 4分 | 0.5 g |
+| ジョイスティックキャップ | `stl/joycap.stl` | 天面を下 | 2分 | 0.2 g |
+| スペーサー ×4 | `stl/spacers.stl` | そのまま | 2分 | 0.3 g |
+| キャップのサイズ違い ×5 | `stl/joycap_test.stl` | 天面を下 | 5分 | 0.7 g |
+| ねじの下穴テスト | `stl/screw_test.stl` | そのまま | 8分 | 1.6 g |
+| フィットテスト板 | `stl/fit_test.stl` | そのまま | 8分 | 2.5 g |
 
-1台分（トレイ・カバー・キー・キャップ・スペーサー）で約3時間30分・約35 g。
+1台分（トレイ・カバー・キー・キャップ・スペーサー）で約2時間5分・約35 g。
 キー・キャップ・スペーサーは 3 mm のブリム込み。
-PETG（Prusament PETG @MINI）だと少し長くなる（トレイ＋13%、カバー＋5%）。
+PETG（Prusament PETG @MINIIS）でもほぼ同じ（トレイとカバーで＋3〜4%）。
+
+インプットシェーパーなしの MINI（「Original Prusa MINI & MINI+」
+「0.20mm QUALITY @MINI」）だと遅くなり、トレイ 1時間19分、カバー
+1時間59分、1台分で約3時間30分。インプットシェーパーが有効な MINI
+（ファームウェア 8.0.3 で確認）は、インプットシェーパーなしの
+プロファイルでスライスした G-code を「インプットシェーピング非対応」
+として受け付けないので、Input Shaper のプロファイルでスライスする。
 
 ### スライサー設定
 
-- プリセット: **Original Prusa MINI & MINI+ / 0.20mm QUALITY @MINI**
-- フィラメント: Prusament PLA または Prusament PETG（他社品はその Generic）
+- プリンタ: **Original Prusa MINI & MINI+ Input Shaper**（インプット
+  シェーパーなしなら Original Prusa MINI & MINI+）
+- プリセット: **0.20mm SPEED @MINIIS 0.4**（なしなら 0.20mm QUALITY @MINI）
+- フィラメント: Prusament PLA @MINIIS または Prusament PETG @MINIIS
+  （他社品はその Generic）
 - **外周（Perimeters）: 3**（壁 2 mm を外周で埋めて強度を出す）
 - インフィル: 既定の 15% のままで OK
 - **サポート: なし**
+- **1層目がベッドに付きにくいときは、1層目の速度（First layer speed）を
+  10 mm/s、ベッド温度を 65 ℃** にすると付きやすい。その前にシートを
+  脱脂する（IPA で拭く。平滑シートなら食器用洗剤で洗う）
 - **ブリム: キー・ジョイスティックキャップ・スペーサーは 3 mm 程度
   付ける**（接地面が小さく、PrusaSlicer も警告する）。
   トレイ、カバー、ねじ穴テストは不要

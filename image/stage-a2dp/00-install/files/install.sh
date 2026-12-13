@@ -59,18 +59,6 @@ if [ ! -e "$plugin" ] || ! cmp -s alsa/pcm_a2dptap.c "$source"; then
 	put 644 alsa/pcm_a2dptap.c "$source"
 fi
 
-# --- streamlink: radiko live streams ----------------------------------
-# Debian's streamlink 7.3.0 asks a radiko server that no longer answers.
-# Same change as upstream (streamlink PR #6962); does nothing once Debian
-# ships a fixed version.
-radiko=/usr/lib/python3/dist-packages/streamlink/plugins/radiko.py
-sed -i 's#live_url = "http://f-radiko\..*#live_url = "https://alliance-stream-radiko.smartstream.ne.jp/so/playlist.m3u8"#' \
-	"$radiko"
-if grep -q 'f-radiko\.smartstream' "$radiko"; then
-	echo "radiko plugin still uses the old server: $radiko" >&2
-	exit 1
-fi
-
 # --- application, helper scripts, systemd units -----------------------
 for f in app/*.py; do
 	put 644 "$f" "/opt/a2dp-usb-bridge/${f##*/}"

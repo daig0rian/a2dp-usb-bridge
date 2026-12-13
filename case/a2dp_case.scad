@@ -147,15 +147,19 @@ key_flange_t = 0.8;
 key_protrude = 1.2;     // proud of the front panel at rest
 key_len      = top_above_hat + key_protrude - key_sw_h;   // rests on the switch
 
-joycap_d      = 6.0;
-joycap_above  = 1.4;        // cap top proud of the front panel
+joycap_d      = 7.0;
+joycap_above  = 1.4;        // cap top proud of the front panel (to the nearest layer)
 joy_stem      = 1.83;       // joystick's square stem (measured)
+joy_stem_len  = 1.8;        // the square part's length, down from its tip (measured)
+joy_travel    = 0.1;        // how far the stem goes down in a click (measured)
 // The cap is held on the stem by friction only. Small holes print a little
 // undersize, so a socket drawn 0.05 mm over the stem comes out a press fit.
 // joycap_test prints caps with joycap_test_fits to find yours.
 joycap_fit    = 0.05;
 joycap_test_fits = [-0.05, 0, 0.05, 0.10, 0.15];   // 1..5 notches
-joycap_sock_h = 2.0;
+// Whole layers, or the slicer rounds the depth. Deeper than the stem's square
+// part less the click, the cap lands on the joystick and it no longer clicks.
+joycap_sock_h = 7 * layer_h;
 joy_body_h    = 1.90;       // HAT PCB top -> top of the joystick body (3.53)
 
 /* ---------- Pi Zero connectors (board frame, official drawing) ---------- */
@@ -198,15 +202,19 @@ under_w  = top_w - plate_t;           // front panel inner face
 bezel_w0 = hat_top + bezel_gap;
 key_bottom_w = hat_top + key_sw_h;
 joycap_w = hat_top + joy_stem_top - joycap_sock_h;   // cap bottom
-joycap_h = top_w + joycap_above - joycap_w;
+// the solid part, over the stem's tip: printed first, so whole layers too
+joycap_top_t = layer_h * round((top_above_hat + joycap_above - joy_stem_top) / layer_h);
+joycap_h = joycap_sock_h + joycap_top_t;
 
 assert(key_bottom_w + key_flange_t <= under_w - 0.2,
        "key switches too tall for the cover: raise top_above_hat");
 assert(bezel_w0 <= under_w - 0.4, "LCD too tall for the cover: raise top_above_hat");
-// 0.8 mm lets the 6 mm cap tilt about 15 degrees without touching the body.
-assert(joycap_w >= hat_top + joy_body_h + 0.8,
+assert(joycap_sock_h <= joy_stem_len - joy_travel - 0.1,
+       "joystick cap would land on the joystick before it clicks: shorten joycap_sock_h");
+// room for the cap to tilt 15 degrees without touching the body
+assert(joycap_w >= hat_top + joy_body_h + joycap_d / 2 * sin(15),
        "joystick cap too close to the joystick body: shorten joycap_sock_h");
-assert(joycap_h >= joycap_sock_h + 0.8,
+assert(joycap_top_t >= 0.8,
        "joystick stem too long for the cover: raise top_above_hat or lower joycap_above");
 assert(hat_zb >= floor_t + 0.5, "HAT too low over the floor: raise standoff_h");
 
@@ -269,7 +277,7 @@ echo(str("hat_reach=", hat_reach, " hat_drop=", hat_drop, "  Pi bottom z=", pi_z
          "  screws: ", screw_d, " x ", screw_len, " (", hat_spacer + hat_t + screw_engage, " to ",
          hat_spacer + hat_t + post_hole, " fits the posts)"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
-         joycap_h, " mm tall, ", joycap_above, " mm proud"));
+         joycap_h, " mm tall, ", hat_top + joy_stem_top + joycap_top_t - top_w, " mm proud"));
 
 // a rounded rectangle in x-y, from z0 to z1
 module rrect(p0, p1, r, z0, z1) {

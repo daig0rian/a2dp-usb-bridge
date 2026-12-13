@@ -20,15 +20,6 @@ install -d "${ROOTFS_DIR}/boot/firmware"
 install -m 644 files/a2dp-usb-bridge.conf \
 	"${ROOTFS_DIR}/boot/firmware/a2dp-usb-bridge.conf"
 
-# --- config.txt: SPI on (LCD), onboard audio off (USB DAC only) -------
-CONFIG_TXT="${ROOTFS_DIR}/boot/firmware/config.txt"
-{
-	echo ""
-	echo "# a2dp-usb-bridge"
-	echo "dtparam=spi=on"
-	echo "dtparam=audio=off"
-} >> "${CONFIG_TXT}"
-
 # --- groups, wifi country ---------------------------------------------
 on_chroot <<EOF
 usermod -aG gpio,spi,audio,bluetooth pi || true

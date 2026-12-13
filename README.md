@@ -30,6 +30,10 @@ Bluetoothの受信、ネットラジオ、画面表示を、すべて Zero W だ
 切れたときも、別の配信サーバーで自動でつなぎ直します。USB DACを後から
 挿しても認識します。
 
+### 電源の入り切りが見える
+ボタンの長押しで安全に電源を切れます。起動しているときと電源を切っている
+ときは、どこまで進んだかが画面に流れます。
+
 ### 安全面への配慮
 SSHは初期状態で無効です。Wi-Fiやログインのパスワードは、設定に反映したあと
 SDカードから自動で消えます。Bluetoothは音楽の再生と操作だけを受け付けます。
@@ -99,7 +103,8 @@ Pi Zero W と LCD HAT をまとめて収める3Dプリント用のケースを `
 
 1. GitHub Releases（またはActionsのArtifacts）から
    `*-a2dp-usb-bridge.img.xz` をダウンロードする。
-2. Raspberry Pi Imager 等でSDカードに書く。
+2. Raspberry Pi Imager 等でSDカードに書く。Imager の「カスタマイズ」で
+   入れた設定は使われない（設定は次の手順のファイルで行う）。
 3. 書いたSDカードのbootパーティションにある
    `a2dp-usb-bridge.conf` を編集し、Wi-FiのSSIDとパスワードを入れる。
    SSHを使うなら `password`（または `ssh_authorized_key`）も入れる。
@@ -149,9 +154,13 @@ alsa_device = default
 | KEY1 | Bluetoothモードへ | 〃 |
 | KEY2 | ラジオモードへ（スマホ側はAVRCPで一時停止） | 〃 |
 | KEY3 | 停止（AVRCPで一時停止） | 停止 |
+| KEY3を3秒長押し | 電源を切る | 〃 |
 | ジョイスティック上下 | 音量（長押しで連続） | 音量（長押しで連続） |
 | ジョイスティック左右 | 前/次の曲（AVRCP） | 前/次の局 |
 | ジョイスティック押 | 再生/一時停止（AVRCP） | 一時停止/再開 |
+
+電源を切るときは、KEY3を長押しする。画面が消えたら、数秒待って電源を抜く。
+もう一度使うときは電源を挿し直す。
 
 BluetoothはPINなしでペアリングできる（NoInputNoOutput、自動承認）。
 スマホから `a2dp-usb-bridge` を選ぶだけ。受け付けるのは音声関係の
@@ -177,6 +186,8 @@ AVRCPで取得してLCDに表示する。
 - いちばん下: 音量、いまのモード（BT / RADIO）、操作ボタン。
   ジョイスティックやKEY3を押すと、対応するボタンが画面でも押される。
 
+起動中と電源を切っている間は、代わりにLinuxのコンソールを表示する。
+
 ## 収録局
 
 [SomaFM](https://somafm.com/)（サンフランシスコの広告なしのネットラジオ）の
@@ -198,7 +209,7 @@ AVRCPで取得してLCDに表示する。
 app/main.py … モード管理・ボタン
 app/ui.py … 画面の描画
 app/spectrum.py … スペクトラムアナライザーの計算
-app/lcd.py … LCDへの転送
+app/lcd.py … LCDへの表示（カーネルのフレームバッファを使う）
 alsa/pcm_a2dptap.c … 再生中の音を表示用に控えるALSAプラグイン（音はそのまま通す）
 app/bluetooth.py … ペアリングエージェント、AVRCP（曲名取得・再生制御）
 app/radio.py … 局リスト（SomaFMから取得）、mpv制御
@@ -206,6 +217,13 @@ app/radio.py … 局リスト（SomaFMから取得）、mpv制御
 
 音声経路にPulseAudio/PipeWireは挟まない（ALSA直結）のでZero Wでも軽い。
 オンボード音声は無効化してあり、USB DACがALSAのカード0になる。
+
+LCDはカーネルのドライバ（fbtft）が動かす。Linuxのコンソールの表示先も
+LCDにしてあり（HDMIには出ない）、アプリは動いている間だけ画面を借りる。
+
+起動を短くし、再生の邪魔をしないように、使わないサービスは止めてある。
+一覧は `systemctl list-unit-files --state=masked` で見られ、
+`sudo systemctl unmask 名前` で戻せる（次の起動から動く）。
 
 ## 変更を実機で試す
 
@@ -219,6 +237,8 @@ app/radio.py … 局リスト（SomaFMから取得）、mpv制御
 
 手元のファイルを（コミット前の変更も含めて）送り、変わったものだけを
 入れ替えて、関係するサービスを再起動する。再生は止まる。
+ブート設定（`config-a2dp.txt` など）が変わったときは、そのあと本体を
+再起動すると反映される。
 WindowsではGit Bashで実行する。
 
 実行のたびに `pi` のパスワードを聞かれる。省くには、実機で一度だけ

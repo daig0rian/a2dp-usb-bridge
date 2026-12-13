@@ -42,7 +42,7 @@ except ImportError as exc:  # pragma: no cover - dev machine path
 
 class View(NamedTuple):
     """What to show; built by the app for every frame."""
-    mode: str = "STOP"              # BT | RADIO | STOP
+    mode: str = "STOP"              # BT | RADIO | STOP | OFF
     state: str = "stopped"          # playing | paused | stopped | busy
     title: str = ""                 # large line, scrolls if too long
     info: str = ""                  # small text, up to two lines

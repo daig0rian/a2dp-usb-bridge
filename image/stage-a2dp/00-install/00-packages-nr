@@ -1,12 +1,15 @@
 bluez
 bluez-alsa-utils
+rfkill
 mpv
 streamlink
 python3-pil
+python3-numpy
 python3-spidev
 python3-rpi.gpio
 python3-dbus
 python3-gi
-fonts-noto-cjk
+fonts-unifont
 alsa-utils
+libasound2-dev
 network-manager

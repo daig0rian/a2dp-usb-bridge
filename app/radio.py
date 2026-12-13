@@ -27,6 +27,11 @@ network down), a reconnect is scheduled with back-off (RETRY_DELAYS);
 poll() hands back a start token once it is due. After the last delay we
 give up and report "failed" until the user picks a station again.
 Playing steadily for STABLE_SECS resets the back-off.
+
+Running processes do not mean sound: radiko takes tens of seconds to
+start, and a stream can stall. While they run, a watcher thread asks mpv
+once a second whether audio is really going out; until it is, the state
+stays "connecting" and the STABLE_SECS clock does not run.
 """
 
 import json
@@ -115,7 +120,11 @@ class RadioPlayer:
         self.retry_at = None     # monotonic time a reconnect is due
         self.failed = False      # gave up reconnecting
         self._retries = 0
-        self._started_at = None
+        self._audio = None       # None (no sound) | "playing" | "paused"
+        self._audio_since = None  # monotonic time sound started
+        self._played = 0         # seconds played before _play_since
+        self._play_since = None  # monotonic time, None while paused
+        self.stream_info = (None, None)  # bits/s, Hz; None = unknown
         self._gen = 0
         self._lock = threading.Lock()
 
@@ -125,16 +134,22 @@ class RadioPlayer:
 
     @property
     def state(self):
-        """connecting | playing | retrying | failed | stopped"""
+        """connecting | playing | paused | retrying | failed | stopped"""
         if self.connecting:
             return "connecting"
         if self.playing:
-            return "playing"
+            return self._audio or "connecting"
         if self.retry_at is not None:
             return "retrying"
         if self.failed:
             return "failed"
         return "stopped"
+
+    @property
+    def elapsed(self):
+        """Seconds of sound since this playback started."""
+        since = self._play_since
+        return self._played + (time.monotonic() - since if since else 0)
 
     def _reset_retry_locked(self):
         self._retries = 0
@@ -176,8 +191,8 @@ class RadioPlayer:
                     self._stop_locked()
                     self._schedule_retry_locked(
                         "player exited (exit codes %s)" % codes)
-                elif (self._retries
-                      and now - self._started_at > self.STABLE_SECS):
+                elif (self._retries and self._audio_since is not None
+                      and now - self._audio_since > self.STABLE_SECS):
                     self._retries = 0
             if self.retry_at is not None and now >= self.retry_at:
                 self.retry_at = None
@@ -233,8 +248,31 @@ class RadioPlayer:
                 return False
             self.connecting = False
             self.playing = True
-            self._started_at = time.monotonic()
+            threading.Thread(target=self._watch_audio, args=(token,),
+                             daemon=True).start()
             return True
+
+    def _watch_audio(self, token):
+        """Thread: track whether sound is coming out, until this playback
+        stops or is superseded."""
+        while True:
+            audio = self._query_audio()
+            info = self._query_stream_info() if audio == "playing" else None
+            with self._lock:
+                if token != self._gen or not self.playing:
+                    return
+                if audio != self._audio:
+                    self._played = self.elapsed
+                    self._play_since = (time.monotonic()
+                                        if audio == "playing" else None)
+                self._audio = audio
+                if info:
+                    self.stream_info = info
+                if audio is None:
+                    self._audio_since = None
+                elif self._audio_since is None:
+                    self._audio_since = time.monotonic()
+            time.sleep(1)
 
     def play(self, index=None):
         """Convenience: select + start in the calling thread."""
@@ -291,18 +329,45 @@ class RadioPlayer:
                 proc.wait()
         self.procs = []
         self.playing = False
+        self._audio = None
+        self._audio_since = None
+        self._played = 0
+        self._play_since = None
+        self.stream_info = (None, None)
 
     # -- mpv IPC -------------------------------------------------------
     def _ipc(self, command):
+        """Send a command; return mpv's reply as a dict, or None."""
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                 s.settimeout(2)
                 s.connect(IPC_PATH)
                 s.sendall((json.dumps({"command": command}) + "\n").encode())
-                return s.recv(4096)
-        except OSError as exc:
+                # mpv also sends events to every client; skip those.
+                with s.makefile(encoding="utf-8", errors="replace") as lines:
+                    for line in lines:
+                        msg = json.loads(line)
+                        if "event" not in msg:
+                            return msg
+        except (OSError, ValueError) as exc:
             log.debug("mpv IPC failed: %s", exc)
-            return None
+        return None
+
+    def _get_property(self, name):
+        return (self._ipc(["get_property", name]) or {}).get("data")
+
+    def _query_audio(self):
+        if self._get_property("pause"):
+            return "paused"
+        # core-idle is false only while audio is actually playing: it is
+        # true while opening, buffering or stalled.
+        if self._get_property("core-idle") is False:
+            return "playing"
+        return None
+
+    def _query_stream_info(self):
+        return (self._get_property("audio-bitrate"),
+                self._get_property("audio-params/samplerate"))
 
     def set_volume(self, volume):
         self.volume = max(0, min(100, volume))

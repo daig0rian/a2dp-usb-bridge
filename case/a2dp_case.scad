@@ -45,7 +45,8 @@
 // "check" = intersection of the printed parts with the board models, and
 //           of the shells with the paths the boards take going in (Pi and
 //           HAT down onto the tray and back, then the cover on from the
-//           front); it must render empty.
+//           front), and of the cover with the tray as it slides on; it must
+//           render empty.
 
 part = "assembly";
 
@@ -196,8 +197,12 @@ in0  = [-board_gap, -board_gap];
 in1  = [pcb_w + board_gap, hat_y0 + under_w];   // front: the panel's inner face
 out0 = in0 - [wall, wall];
 out1 = in1 + [wall, plate_t];
-r_in  = pcb_r + board_gap;
-r_out = r_in + wall;
+// The box is a tube along y (the way the cover slides), rounded on its
+// four edges that run front to back: r_top outside along the top, r_bot
+// along the bottom (small, so the seam just above the floor stays clear of
+// it). Inside, the top edges are rounded r_top - wall, the bottom ones not.
+r_top = 4.0;
+r_bot = 1.0;
 in_z0 = floor_t;                          // floor
 in_z1 = hat_z(0) + board_gap;             // ceiling, over the HAT's top edge
 top_z = in_z1 + wall;
@@ -205,6 +210,9 @@ seam_z = in_z0;                           // tray floor | cover walls
 seam_y = in0[1];                          // tray back panel | cover walls
 
 rebate_t = lip_t + lip_clr;
+// the back panel's tongue stops below the ceiling's rounded edges, where
+// it would be in the Pi's way going in
+back_lip_top = in_z1 - (r_top - wall) - 1;
 assert(wall - rebate_t >= 0.8, "cover wall at the rebate too thin: thicken wall or thin the tongue");
 
 echo(str("outer size: ", out1[0] - out0[0], " (w) x ", out1[1] - out0[1], " (d) x ",
@@ -214,6 +222,7 @@ echo(str("Pi bottom z=", pi_z, "  HAT back face y=", hat_y0, "  HAT lower edge z
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", joycap_above, " mm proud"));
 
+// a rounded rectangle in x-y, from z0 to z1
 module rrect(p0, p1, r, z0, z1) {
     translate([0, 0, z0]) linear_extrude(z1 - z0)
         offset(r = r) offset(delta = -r)
@@ -221,11 +230,22 @@ module rrect(p0, p1, r, z0, z1) {
 }
 
 /* ================= shells ================= */
-module cavity() rrect(in0, in1, r_in, in_z0, in_z1);
-module shell() difference() { rrect(out0, out1, r_out, 0, top_z); cavity(); }
-// the innermost d of the walls, floor and ceiling
+// a 2-D section in x-z (2-D y = z) made a prism from y0 to y1
+module y_prism(y0, y1) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0) children();
+module outer_section() hull() {
+    for (x = [out0[0] + r_top, out1[0] - r_top]) translate([x, top_z - r_top]) circle(r = r_top);
+    for (x = [out0[0] + r_bot, out1[0] - r_bot]) translate([x, r_bot]) circle(r = r_bot);
+}
+module inner_section() hull() {
+    r = r_top - wall;
+    for (x = [in0[0] + r, in1[0] - r]) translate([x, in_z1 - r]) circle(r = r);
+    translate([in0[0], in_z0]) square([in1[0] - in0[0], 1]);
+}
+module cavity() y_prism(in0[1], in1[1]) inner_section();
+module shell() difference() { y_prism(out0[1], out1[1]) outer_section(); cavity(); }
+// the innermost d of the walls, floor, ceiling, front and back
 module skin(d) difference() {
-    rrect(in0 - [d, d], in1 + [d, d], r_in + d, in_z0 - d, in_z1 + d);
+    y_prism(in0[1] - d, in1[1] + d) offset(r = d) inner_section();
     cavity();
 }
 // The tray's share of space: below the seam (up to yf, short of the front
@@ -264,7 +284,7 @@ module tray() {
             // tongue: inner part of the wall, carried on past the seam
             intersection() {
                 skin(lip_t);
-                tray_space(lip_h, lip_h, in1[1] - seam_gap, in_z1);
+                tray_space(lip_h, lip_h, in1[1] - seam_gap, back_lip_top);
             }
             // Pi standoffs
             for (h = holes) translate([h[0], h[1], floor_t - 0.01])
@@ -308,7 +328,7 @@ module cover() {
                 tray_space(seam_gap, seam_gap, in1[1]);
                 intersection() {
                     skin(rebate_t);
-                    tray_space(lip_h + 0.3, lip_h + 0.3, in1[1], in_z1);   // the tongue never bottoms out
+                    tray_space(lip_h + 0.3, lip_h + 0.3, in1[1], back_lip_top + 0.3);   // the tongue never bottoms out
                 }
             }
             on_hat() {
@@ -566,6 +586,12 @@ else if (part == "check")    {
                                  // the cover slides on from the front (the boards come
                                  // from behind, relative to it); the card goes in last
                                  intersection() { cover(); boards(sw = [0, -80, 0], card = false); }
+                                 // the cover against the tray at each 2 mm of the way
+                                 // it slides on
+                                 intersection() {
+                                     tray();
+                                     union() for (t = [2 : 2 : in1[1] + 2]) translate([0, t, 0]) cover();
+                                 }
                                  // a micro-USB plug goes straight in through the back wall
                                  intersection() {
                                      tray();

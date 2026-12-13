@@ -8,15 +8,16 @@
 //   cover   front panel (LCD window, joystick hole, 3 key holes), top and
 //           side walls. The HAT is screwed to the front panel's 4 posts
 //           from inside, with small wood screws through its mounting
-//           holes, so the panel takes the force of the buttons; the Pi
-//           plugs onto the HAT from behind
-//   tray    floor and back panel: standoffs under the Pi, openings for the
-//           micro-USB ports (and mini-HDMI if wanted), floor vents, feet.
-//           It slides into the cover from behind (the way the Pi plugs
-//           onto the HAT), and 4 countersunk screws through the back
-//           panel hold it, in columns in the cover's back corners, above
-//           the Pi's board
-//   spacers 4 washers, between the HAT's screw heads and the HAT
+//           holes, so the panel takes the force of the buttons
+//   tray    floor and back panel: standoffs the Pi is screwed to (4 more
+//           of the HAT's screws), openings for the micro-USB ports (and
+//           mini-HDMI if wanted), floor vents. Printed floor down;
+//           stick-on rubber feet go under it. With the Pi on it, it slides
+//           into the cover from behind, which plugs the Pi onto the HAT,
+//           and 4 countersunk screws through the back panel hold it, in
+//           columns in the cover's back corners, above the Pi
+//   spacers 8 washers, between the HAT's and the Pi's screw heads and the
+//           boards
 //   keys    3 plungers (flange inside the front panel, press the HAT keys)
 //   joycap  cap that presses onto the joystick's 1.83 mm square stem
 //
@@ -44,10 +45,9 @@
 //   joycap_test | spacers | screw_test | fit_test | plate | check
 // "plate" = every printable part laid out together (preview image only).
 // "check" = intersection of the printed parts with the board models, and
-//           of the cover with the paths the boards take going in (the HAT
-//           from below and forward, then the Pi from behind), and of the
-//           tray, sliding in from behind, with the cover and the boards;
-//           it must render empty.
+//           of the cover with the way the HAT goes in (from below, then
+//           forward), and of the tray with the Pi on it, sliding in from
+//           behind, with the cover and the HAT; it must render empty.
 
 part = "assembly";
 
@@ -60,10 +60,15 @@ $fn        = 64;
 
 /* ---------- boards: measure these on your own boards ---------- */
 pi_t         = 1.4;   // Pi Zero PCB thickness
-// Where the right-angle header puts the HAT, with the HAT pushed all the
-// way onto it (estimates until measured; see case/README.md):
-hat_reach    = 7.5;   // Pi PCB front edge -> HAT PCB back face
-hat_drop     = 1.15;  // Pi PCB top face -> HAT PCB lower edge, downwards
+// The right-angle header: Akizuki's 2x20 one (Useconn PH-2x20RG, drawing
+// PH-2xXXRG), its insulator lying on the Pi's top face, the pins pointing
+// out past the Pi's edge. It sets where the HAT goes (hat_reach and
+// hat_drop below); check those on the real boards (see case/README.md).
+hdr_body      = [2.54, 5.0];  // insulator: along the pins, height off the Pi
+hdr_pin_out   = 6.0;   // mating pins past the insulator
+hdr_tail_back = 3.9;   // insulator's mating face -> the near row of tails
+hdr_tail      = 3.0;   // tails below the insulator (through the Pi)
+hat_socket_h  = 6.4;   // HAT's socket: its face -> HAT PCB back face (estimate)
 // Measured on a Waveshare 1.3inch LCD HAT with calipers (HAT PCB 1.63):
 lcd_h        = 1.60;  // HAT PCB top -> LCD glass top (3.23 with the PCB)
 key_sw_h     = 2.67;  // HAT PCB top -> top of the key switches, at rest (4.30)
@@ -76,10 +81,11 @@ holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
 board_hole_d = 2.75;               // mounting holes, Pi and HAT
 
 /* ---------- screws ---------- */
-// 8 small wood (or self-tapping) screws, all 8 mm long: 4 pan-head ones
-// hold the HAT to the front panel's posts (with a spacer under each head,
-// or they would come out through the panel), 4 countersunk ones the
-// tray's back panel to the cover. They cut their own thread in a pilot
+// 12 small wood (or self-tapping) screws, all 8 mm long: 8 pan-head ones
+// hold the HAT to the front panel's posts and the Pi to the tray's
+// standoffs (with a spacer under each head, or they would come out
+// through the panel / the floor), 4 countersunk ones the tray's back
+// panel to the cover. They cut their own thread in a pilot
 // hole; screw_test prints pilot holes with screw_test_pilots to find yours.
 screw_d     = 2.0;   // nominal (thread) diameter
 screw_len   = 8;     // under the head (countersunk: overall)
@@ -92,8 +98,6 @@ screw_engage = 3.0;  // shortest thread length wanted in the plastic
 screw_skin  = 0.8;   // plastic left in front of a screw's tip
 hat_spacer  = 2.0;   // spacer under the HAT's screw heads: its thickness
 spacer_d    = 5.0;   //   and diameter
-foot_d      = 8.0;   // feet under the tray
-foot_h      = 2.0;
 assert(screw_d <= board_hole_d - 0.2, "screws too thick for the HAT's mounting holes");
 
 /* ---------- tray ---------- */
@@ -101,7 +105,6 @@ floor_t    = 2.0;
 standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
 seam_gap   = 0.2;   // tray <-> cover, at the seams
-standoff_gap = 0.2; // standoff top -> Pi, so the tray slides in under it
 lip_h      = 2.5;   // tongue height past the seam
 lip_t      = 0.85;  // tongue thickness
 lip_clr    = 0.25;  // tongue -> rebate clearance
@@ -173,6 +176,15 @@ pi_z    = floor_t + standoff_h;      // Pi PCB bottom
 pi_top  = pi_z + pi_t;
 
 /* ---------- derived: the HAT ---------- */
+// The header's rows on the Pi (and the HAT) are 3.5 mm in from the edge.
+hdr_rows = [pcb_h - 3.5 - 1.27, pcb_h - 3.5 + 1.27];
+hdr_face = hdr_rows[1] + hdr_tail_back;           // insulator's mating face
+hdr_pin_z = (hdr_body[1] - 2.54) / 2;             // lower row of pins, above the Pi
+// The HAT pushed all the way onto the header, its socket against the
+// insulator; the pins' lower row goes into the HAT's outer row.
+hat_reach = hdr_face + hat_socket_h - pcb_h;      // Pi PCB front edge -> HAT PCB back face
+hat_drop  = (hat_h - hdr_rows[1]) - hdr_pin_z;    // Pi PCB top face -> HAT lower edge, down
+assert(hdr_pin_out <= hat_socket_h, "header pins longer than the HAT's socket is deep");
 hat_y0 = pcb_h + hat_reach;          // HAT PCB back face
 hat_zb = pi_top - hat_drop;          // HAT PCB lower edge
 // HAT frame -> case: (x, v, w) -> (x, hat_y0 + w, hat_zb + hat_h - v)
@@ -226,7 +238,8 @@ back_lip_top = in_z1 - (r_top - wall) - 1;
 // below, in front of them, hat_back behind its place, and then forward
 // onto the posts.
 col_y   = [seam_y + seam_gap, seam_y + seam_gap + (screw_len - wall - seam_gap + 0.5) + screw_skin];
-col_z   = [pi_top + 1.4 + 0.5, in_z1];             // over the microSD socket
+// over the microSD socket and the Pi's screw heads
+col_z   = [pi_top + max(1.4, hat_spacer + screw_head[1]) + 0.5, in_z1];
 col_w   = 5.0;                                   // from the side wall
 col_ax  = 2.5;                                   // screw axis from the side wall
 back_x  = [in0[0] + col_ax, in1[0] - col_ax];    // screw axes
@@ -234,11 +247,13 @@ back_z  = [col_z[0] + 1.6, in_z1 - 2.5];
 hat_back = key_sw_h + 0.3;
 assert(col_w - col_ax >= screw_pilot / 2 + 0.6, "columns too thin");
 assert(screw_len - wall - seam_gap >= screw_engage, "back screws too short for the columns");
-// feet in the corners (the front ones short of the front panel, which
-// comes down to the floor's underside)
-foot_in = foot_d / 2 + 1;
-feet = [for (x = [out0[0] + foot_in, out1[0] - foot_in])
-        for (y = [out0[1] + foot_in, in1[1] - seam_gap - foot_d / 2 - 0.5]) [x, y]];
+// The Pi is screwed to the tray's standoffs (a spacer under each head,
+// as on the HAT), before the tray goes in: sliding the tray in plugs the
+// Pi's header onto the HAT.
+pi_screw = screw_len - hat_spacer - pi_t;          // into the standoff and floor
+pi_hole  = pi_screw + 0.5;
+assert(pi_screw >= screw_engage && pi_hole <= standoff_h + floor_t - screw_skin,
+       "screws wrong length for the Pi's standoffs");
 // thread length in the posts, and room for it
 post_screw = screw_len - hat_spacer - hat_t;
 post_hole  = top_w - screw_skin - hat_top;
@@ -249,8 +264,8 @@ assert(post_screw >= screw_engage && post_screw <= post_hole,
 assert(wall - rebate_t >= 0.8, "cover wall at the rebate too thin: thicken wall or thin the tongue");
 
 echo(str("outer size: ", out1[0] - out0[0], " (w) x ", out1[1] - out0[1], " (d) x ",
-         top_z, " (h) mm, ", top_z + foot_h, " on its feet"));
-echo(str("Pi bottom z=", pi_z, "  HAT back face y=", hat_y0, "  HAT lower edge z=", hat_zb,
+         top_z, " (h) mm"));
+echo(str("hat_reach=", hat_reach, " hat_drop=", hat_drop, "  Pi bottom z=", pi_z, "  HAT back face y=", hat_y0, "  HAT lower edge z=", hat_zb,
          "  screws: ", screw_d, " x ", screw_len, " (", hat_spacer + hat_t + screw_engage, " to ",
          hat_spacer + hat_t + post_hole, " fits the posts)"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
@@ -322,9 +337,11 @@ module tray() {
             }
             // standoffs under the Pi
             for (h = holes) translate([h[0], h[1], floor_t - 0.01])
-                cylinder(d = standoff_d, h = standoff_h - standoff_gap + 0.01);
-            for (p = feet) translate([p[0], p[1], -foot_h]) cylinder(d = foot_d, h = foot_h + 0.01);
+                cylinder(d = standoff_d, h = standoff_h + 0.01);
         }
+        // pilot holes for the Pi's screws, in the standoffs
+        for (h = holes) translate([h[0], h[1], pi_z - pi_hole])
+            cylinder(d = screw_pilot, h = pi_hole + 0.01);
         // the back screws: clearance holes, countersunk from behind
         for (x = back_x, z = back_z) translate([x, out0[1], z]) rotate([-90, 0, 0]) {
             translate([0, 0, -1]) cylinder(d = screw_clear, h = wall + 2);
@@ -520,7 +537,7 @@ module pi_zero() {
     }
     if ($card) color("black") ref_box([-2.4, sd_y - 5.5, pi_top + 0.4], [15, 11, 1.0]); // card
     color("dimgray") {
-        ref_box([hdr_x[0], hdr_y0, pi_z - 2.5], [hdr_x[1] - hdr_x[0], 5.08, 2.5]);   // solder tails
+        ref_box([hdr_x[0], hdr_y0, pi_top - hdr_tail], [hdr_x[1] - hdr_x[0], 5.08, hdr_tail - pi_t]);   // solder tails
         // right-angle header and the HAT's socket on it, up to the HAT
         ref_box([hdr_x[0], hdr_y0, pi_top],
                 [hdr_x[1] - hdr_x[0], hat_y0 - hdr_y0, hat_z(hdr_y0) - pi_top]);
@@ -547,6 +564,13 @@ module hat_screws(shank = true) for (h = holes) translate([h[0], h[1], 0]) {
         cylinder(d = spacer_d - 2 * chk, h = hat_spacer - 2 * chk);
     if (shank) color("silver") translate([0, 0, -hat_spacer]) cylinder(d = screw_d, h = screw_len);
 }
+// the Pi's screws and spacers, on top of it (case coordinates)
+module pi_screws(shank = true) for (h = holes) translate([h[0], h[1], pi_top]) {
+    color("silver") translate([0, 0, hat_spacer + chk])
+        cylinder(d = screw_head[0] - 2 * chk, h = screw_head[1] - 2 * chk);
+    color(part_col) translate([0, 0, chk]) cylinder(d = spacer_d - 2 * chk, h = hat_spacer - 2 * chk);
+    if (shank) color("silver") translate([0, 0, hat_spacer - screw_len]) cylinder(d = screw_d, h = screw_len);
+}
 // the back screws (case coordinates)
 module back_screws() color("silver") for (x = back_x, z = back_z)
     translate([x, out0[1], z]) rotate([-90, 0, 0]) {
@@ -572,8 +596,7 @@ cover_col = "#e5e7eb";
 part_col  = "#f59e0b";
 
 module assembly(explode = 0, cover_alpha = 0.55) {
-    translate([0, -explode, 0]) { color(tray_col) render() tray(); back_screws(); }
-    translate([0, -explode / 2, 0]) pi_zero();
+    translate([0, -explode, 0]) { color(tray_col) render() tray(); back_screws(); pi_zero(); pi_screws(); }
     on_hat() { lcd_hat(); hat_screws(); }
     color(part_col) on_hat() keys();
     color(part_col) on_hat() translate([joy_c[0], joy_c[1], joycap_w]) render() joycap();
@@ -595,17 +618,18 @@ module section() {
     color("royalblue") render() half() on_hat() lcd_hat();
     render() half() on_hat() hat_screws();
     render() half() back_screws();
+    render() half() pi_screws();
 }
 
 /* ================= print layouts ================= */
 // color()/render() only affect previews; STL export ignores them.
-module tray_print()    { color(tray_col) render() translate([0, 0, foot_h]) tray(); } // feet down
+module tray_print()    { color(tray_col) render() tray(); }                     // floor down
 module cover_print()   { color(cover_col) render()
                              translate([0, 0, out1[1]]) rotate([-90, 0, 0]) cover(); } // front panel down
 module keys_print()    { color(part_col) for (i = [0 : 2]) translate([i * 10, 0, 0]) key_plunger(); } // flange down
 module joycap_print(fit = joycap_fit, notches = 0) { color(part_col) render()
     translate([0, 0, joycap_h]) mirror([0, 0, 1]) joycap(fit, notches); }   // top down
-module spacers_print() color(part_col) for (i = [0 : 3]) translate([i * (spacer_d + 3), 0, 0])
+module spacers_print() color(part_col) for (i = [0 : 7]) translate([(i % 4) * (spacer_d + 3), floor(i / 4) * (spacer_d + 3), 0])
     difference() { cylinder(d = spacer_d, h = hat_spacer); translate([0, 0, -1]) cylinder(d = screw_clear, h = hat_spacer + 2); }
 module joycap_test_print()
     for (i = [0 : len(joycap_test_fits) - 1])
@@ -636,14 +660,13 @@ else if (part == "check")    {
                                  // shells against everything inside them
                                  intersection() {
                                      union() { tray(); cover(); }
-                                     union() { boards(); small_parts(); on_hat() hat_screws(false); }
+                                     union() { boards(); small_parts(); on_hat() hat_screws(false); pi_screws(false); }
                                  }
                                  // loose parts against the boards
                                  intersection() { small_parts(); on_hat() lcd_hat(); }
                                  // the HAT comes up into the cover from below, hat_back
                                  // behind its place, and forward onto the posts (the keys
-                                 // already in); then the Pi onto it from behind (the card
-                                 // goes in last)
+                                 // already in)
                                  intersection() {
                                      union() { cover(); on_hat() keys(); }
                                      union() {
@@ -651,11 +674,13 @@ else if (part == "check")    {
                                          translate([0, -hat_back, 0]) on_hat() lcd_hat($sw = hat_sw([0, 0, -80]));
                                      }
                                  }
-                                 intersection() { cover(); pi_zero($sw = [0, -80, 0], $card = false); }
-                                 // the tray slides in from behind, at each 2 mm of the way
+                                 // the tray, with the Pi screwed on, slides in from behind,
+                                 // at each 2 mm of the way (the card goes in last)
                                  intersection() {
-                                     union() for (t = [2 : 2 : in1[1] + 2]) translate([0, -t, 0]) tray();
-                                     union() { cover(); boards(card = false); on_hat() hat_screws(false); }
+                                     union() for (t = [2 : 2 : in1[1] + 2]) translate([0, -t, 0]) {
+                                         tray(); pi_zero($card = false); pi_screws();
+                                     }
+                                     union() { cover(); on_hat() { lcd_hat(); hat_screws(false); } }
                                  }
                                  // a micro-USB plug goes straight in through the back wall
                                  intersection() {

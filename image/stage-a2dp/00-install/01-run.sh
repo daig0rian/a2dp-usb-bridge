@@ -8,7 +8,7 @@
 WORK="${ROOTFS_DIR}/tmp/a2dp-install"
 rm -rf "${WORK}"
 cp -r files "${WORK}"
-cp 00-packages "${WORK}/"
+cp 00-packages-nr "${WORK}/"
 on_chroot <<EOF
 bash /tmp/a2dp-install/install.sh
 EOF

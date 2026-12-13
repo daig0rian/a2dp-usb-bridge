@@ -1,9 +1,10 @@
-"""Internet radio: station presets + mpv playback to the USB DAC.
+"""Internet radio: SomaFM channels + mpv playback to the USB DAC.
 
-Sources:
-  * SomaFM       - plain Icecast MP3 URLs, no auth.
-  * NHK らじる★らじる - HLS URLs change occasionally, so resolve the
-                   Tokyo area URLs from NHK's config XML at play time.
+Stations: every SomaFM channel. The list below is what SomaFM had when
+it was written; at start-up it is replaced by SomaFM's current list
+(channels.json), so new and seasonal channels show up without a code
+change. Streams are plain Icecast MP3 at 128 kbps on several mirror
+servers; a reconnect moves on to the next mirror.
 
 Playback is an mpv subprocess pinned to ALSA at 48 kHz (the CM108 in
 the target amp only does 16bit/48kHz). Volume/pause go through mpv's
@@ -31,16 +32,21 @@ stays "connecting" and the STABLE_SECS clock does not run.
 import json
 import logging
 import os
+import re
 import socket
 import subprocess
 import threading
 import time
 import urllib.request
-import xml.etree.ElementTree as ET
 
 log = logging.getLogger(__name__)
 
-NHK_CONFIG_URL = "https://www.nhk.or.jp/radio/config/config_web.xml"
+CHANNELS_URL = "https://api.somafm.com/channels.json"
+# The servers SomaFM's own .pls playlists point to, in their order.
+MIRRORS = ("ice6", "ice4", "ice2", "ice5")
+LIST_RETRY_DELAYS = (10, 30, 60, 300)   # seconds; then every 300 s
+SETTLE_SECS = 0.3   # wait before starting: skipping through stations
+                    # does not start a player for each one passed
 # mpv's control socket. /run/a2dp-usb-bridge is the service's
 # RuntimeDirectory (root-only, 0700), not world-writable /tmp where
 # another local user could pre-create or swap the path.
@@ -49,47 +55,85 @@ IPC_PATH = os.path.join(
 
 
 class Station:
-    def __init__(self, name, kind, ref):
+    def __init__(self, ident, name):
+        self.id = ident       # SomaFM channel id, e.g. "groovesalad"
         self.name = name      # display name
-        self.kind = kind      # 'url' | 'nhk'
-        self.ref = ref        # URL / 'r1hls'...
 
-    def resolve(self):
-        """Return a URL to play (may do network I/O)."""
-        if self.kind == "url":
-            return self.ref
-        if self.kind == "nhk":
-            return _nhk_url(self.ref)
-        raise ValueError(self.kind)
+    def url(self, attempt=0):
+        """Stream URL; each further attempt uses the next mirror."""
+        host = MIRRORS[attempt % len(MIRRORS)]
+        return "https://%s.somafm.com/%s-128-mp3" % (host, self.id)
 
 
-STATIONS = [
-    Station("Boot Liquor", "url",
-            "https://ice1.somafm.com/bootliquor-128-mp3"),
-    Station("Illinois Street Lounge", "url",
-            "https://ice1.somafm.com/illstreet-128-mp3"),
-    Station("Groove Salad", "url",
-            "https://ice1.somafm.com/groovesalad-128-mp3"),
-    Station("NHK R1 東京", "nhk", "r1hls"),
-    Station("NHK R2", "nhk", "r2hls"),
-    Station("NHK FM 東京", "nhk", "fmhls"),
-]
+STATIONS = [Station(i, n) for i, n in (
+    ('beatblender', 'Beat Blender'),
+    ('brfm', 'Black Rock FM'),
+    ('bootliquor', 'Boot Liquor'),
+    ('bossa', 'Bossa Beyond'),
+    ('chillits', 'Chillits Radio'),
+    ('christmas', 'Christmas Lounge'),
+    ('xmasrocks', 'Christmas Rocks!'),
+    ('cliqhop', 'cliqhop idm'),
+    ('covers', 'Covers'),
+    ('darkzone', 'The Dark Zone'),
+    ('deepspaceone', 'Deep Space One'),
+    ('defcon', 'DEF CON Radio'),
+    ('deptstore', 'Department Store Christmas'),
+    ('digitalis', 'Digitalis'),
+    ('doomed', 'Doomed'),
+    ('dronezone', 'Drone Zone'),
+    ('dz2', 'Drone Zone 2'),
+    ('dubstep', 'Dub Step Beyond'),
+    ('fluid', 'Fluid'),
+    ('folkfwd', 'Folk Forward'),
+    ('groovesalad', 'Groove Salad'),
+    ('groovesalad2', 'Groove Salad 2'),
+    ('gsclassic', 'Groove Salad Classic'),
+    ('reggae', 'Heavyweight Reggae'),
+    ('illstreet', 'Illinois Street Lounge'),
+    ('insound', 'The In-Sound'),
+    ('indiepop', 'Indie Pop Rocks!'),
+    ('jollysoul', "Jolly Ol' Soul"),
+    ('seventies', 'Left Coast 70s'),
+    ('lush', 'Lush'),
+    ('metal', 'Metal Detector'),
+    ('missioncontrol', 'Mission Control'),
+    ('n5md', 'n5MD Radio'),
+    ('poptron', 'PopTron'),
+    ('secretagent', 'Secret Agent'),
+    ('7soul', 'Seven Inch Soul'),
+    ('sf1033', 'SF 10-33'),
+    ('sfinsf', 'SF in SF'),
+    ('scanner', 'SF Police Scanner'),
+    ('live', 'SomaFM Live'),
+    ('specials', 'SomaFM Specials'),
+    ('sonicuniverse', 'Sonic Universe'),
+    ('spacestation', 'Space Station Soma'),
+    ('suburbsofgoa', 'Suburbs of Goa'),
+    ('synphaera', 'Synphaera Radio'),
+    ('thistle', 'ThistleRadio'),
+    ('tikitime', 'Tiki Time'),
+    ('thetrip', 'The Trip'),
+    ('u80s', 'Underground 80s'),
+    ('vaporwaves', 'Vaporwaves'),
+    ('xmasinfrisko', 'Xmas in Frisko'),
+)]
 
 
-def _nhk_url(key):
-    """Fetch NHK config XML and return the Tokyo HLS URL for key
-    (r1hls / r2hls / fmhls)."""
-    with urllib.request.urlopen(NHK_CONFIG_URL, timeout=10) as resp:
-        root = ET.fromstring(resp.read())
-    # Structure: stream_url/data/{area, areajp, r1hls, r2hls, fmhls}
-    for data in root.iter("data"):
-        area = (data.findtext("area") or "").lower()
-        areajp = data.findtext("areajp") or ""
-        if area == "tokyo" or "東京" in areajp:
-            url = data.findtext(key)
-            if url:
-                return url.strip()
-    raise RuntimeError("NHK Tokyo stream %s not found in config" % key)
+def fetch_stations():
+    """SomaFM's current channel list (network I/O)."""
+    with urllib.request.urlopen(CHANNELS_URL, timeout=10) as resp:
+        channels = json.load(resp)["channels"]
+    stations = []
+    for ch in channels:
+        ident, name = ch.get("id"), (ch.get("title") or "").strip()
+        # The id goes into a URL: accept only what SomaFM uses.
+        if isinstance(ident, str) and re.fullmatch(r"[a-z0-9]+", ident) \
+                and name:
+            stations.append(Station(ident, name))
+    if not stations:
+        raise ValueError("no channels in %s" % CHANNELS_URL)
+    return stations
 
 
 class RadioPlayer:
@@ -113,10 +157,37 @@ class RadioPlayer:
         self.stream_info = (None, None)  # bits/s, Hz; None = unknown
         self._gen = 0
         self._lock = threading.Lock()
+        self.stations = list(STATIONS)
+        threading.Thread(target=self._refresh_stations, daemon=True,
+                         name="stations").start()
 
     @property
     def station(self):
-        return STATIONS[self.index]
+        return self.stations[self.index]
+
+    def _refresh_stations(self):
+        """Thread: replace the built-in list with SomaFM's current one,
+        retrying until the network is up."""
+        attempt = 0
+        while True:
+            try:
+                stations = fetch_stations()
+                break
+            except Exception as exc:
+                delay = LIST_RETRY_DELAYS[
+                    min(attempt, len(LIST_RETRY_DELAYS) - 1)]
+                attempt += 1
+                log.info("radio: station list not updated (%s); "
+                         "retry in %ss", exc, delay)
+                time.sleep(delay)
+        with self._lock:
+            # Stay on the same station; if it is gone, on the same place.
+            current = self.station.id
+            ids = [st.id for st in stations]
+            self.index = (ids.index(current) if current in ids
+                          else min(self.index, len(stations) - 1))
+            self.stations = stations
+        log.info("radio: %d stations from SomaFM", len(stations))
 
     @property
     def state(self):
@@ -148,8 +219,8 @@ class RadioPlayer:
         pending start(). Returns the token to pass to start()."""
         with self._lock:
             if index is not None:
-                self.index = index % len(STATIONS)
-            self.index = (self.index + delta) % len(STATIONS)
+                self.index = index % len(self.stations)
+            self.index = (self.index + delta) % len(self.stations)
             self._gen += 1
             self._stop_locked()
             self._reset_retry_locked()
@@ -205,28 +276,17 @@ class RadioPlayer:
 
     # -- worker --------------------------------------------------------
     def start(self, token):
-        """Resolve and play the station chosen by select(). Does network
-        I/O without holding the lock; does nothing if superseded."""
+        """Play the station chosen by select(), after a short pause in
+        case another button press supersedes it; then does nothing."""
+        time.sleep(SETTLE_SECS)
         with self._lock:
             if token != self._gen:
                 return False
             station = self.station
-        try:
-            log.info("radio: resolving %s", station.name)
-            url = station.resolve()
-        except Exception as exc:
-            log.exception("radio: resolving %s failed", station.name)
-            with self._lock:
-                if token == self._gen:
-                    self._schedule_retry_locked("resolve failed: %s" % exc)
-            return False
-        with self._lock:
-            if token != self._gen:
-                log.info("radio: %s superseded, not starting", station.name)
-                return False
+            url = station.url(self._retries)
             log.info("radio: playing %s -> %s", station.name, url)
             try:
-                self._spawn_locked(station, url)
+                self._spawn_locked(url)
             except OSError as exc:
                 log.exception("radio: starting player failed")
                 self._stop_locked()
@@ -240,7 +300,10 @@ class RadioPlayer:
 
     def _watch_audio(self, token):
         """Thread: track whether sound is coming out, until this playback
-        stops or is superseded."""
+        stops or is superseded. Polls often until the first sound, so the
+        screen says "playing" as soon as it can be heard."""
+        spawned = time.monotonic()
+        heard = False
         while True:
             audio = self._query_audio()
             info = self._query_stream_info() if audio == "playing" else None
@@ -254,11 +317,15 @@ class RadioPlayer:
                 self._audio = audio
                 if info:
                     self.stream_info = info
+                if audio == "playing" and not heard:
+                    heard = True
+                    log.info("radio: sound after %.1fs",
+                             time.monotonic() - spawned)
                 if audio is None:
                     self._audio_since = None
                 elif self._audio_since is None:
                     self._audio_since = time.monotonic()
-            time.sleep(1)
+            time.sleep(1 if heard else 0.2)
 
     def play(self, index=None):
         """Convenience: select + start in the calling thread."""
@@ -274,12 +341,16 @@ class RadioPlayer:
                 "--audio-device=alsa/%s" % self.alsa_device,
                 "--audio-samplerate=48000",
                 "--audio-format=s16",
+                # No Lua scripts: nothing here uses them, and the ytdl
+                # hook would run yt-dlp (seconds on a Zero W) whenever a
+                # stream fails to open, delaying the reconnect.
+                "--load-scripts=no", "--ytdl=no",
                 "--volume=%d" % self.volume,
                 "--cache=yes", "--cache-secs=10",
                 "--input-ipc-server=%s" % IPC_PATH,
                 source]
 
-    def _spawn_locked(self, station, url):
+    def _spawn_locked(self, url):
         try:
             os.unlink(IPC_PATH)
         except OSError:

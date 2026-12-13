@@ -141,11 +141,13 @@ AVRCPで取得してLCDに表示する。
 
 ## 収録局
 
-- SomaFM: Boot Liquor / Illinois Street Lounge / Groove Salad
-- NHKらじる★らじる: R1東京 / R2 / FM東京
-  （HLS URLは起動時にNHKの設定XMLから解決するので、URL変更に追従する）
+[SomaFM](https://somafm.com/)（サンフランシスコの広告なしのネットラジオ）の
+全チャンネル（2026年12月時点で51局）。起動時に SomaFM から最新の
+チャンネル一覧を取ってくるので、新しい局や季節限定の局も自動で並ぶ。
+一覧が取れないときは `app/radio.py` の `STATIONS` にある一覧を使う。
 
-局の追加・変更は `app/radio.py` の `STATIONS` を編集。
+音は 128kbps の MP3。つながらないときは、次の配信サーバーに切り替えて
+つなぎ直す。
 
 ## 仕組み
 
@@ -161,7 +163,7 @@ app/spectrum.py … スペクトラムアナライザーの計算
 app/lcd.py … LCDへの転送
 alsa/pcm_a2dptap.c … 再生中の音を表示用に控えるALSAプラグイン（音はそのまま通す）
 app/bluetooth.py … ペアリングエージェント、AVRCP（曲名取得・再生制御）
-app/radio.py … 局リスト、NHKのURL解決、mpv制御
+app/radio.py … 局リスト（SomaFMから取得）、mpv制御
 ```
 
 音声経路にPulseAudio/PipeWireは挟まない（ALSA直結）のでZero Wでも軽い。

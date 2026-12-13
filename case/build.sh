@@ -22,7 +22,7 @@ if [ -s "$tmp/check.stl" ] || ! grep -q "top level object is empty" "$tmp/check.
 fi
 echo "check: OK (no overlap with the boards or the paths they go in by)"
 
-for p in tray cover keys joycap joycap_test pin_test fit_test; do
+for p in tray cover keys joycap joycap_test spacers screw_test fit_test; do
     echo "== $p"
     openscad -o "stl/$p.stl" -D "part=\"$p\"" "$SCAD"
 done
@@ -40,9 +40,9 @@ view assembly  assembly  "-40,170,110,32,22,18"     # from the front
 view back      assembly  "120,-110,90,32,22,18"     # from the back
 view exploded  exploded  "-40,190,110,32,30,18"
 # cut along y-z, seen from the side: through the keys, and through the
-# posts and pins (front on the left)
+# back screws into a column (front on the left)
 png section section "-150,21,20,30,21,20" --viewall --projection=o
-png joint   section "-150,21,20,30,21,20" --viewall --projection=o -D section_x=3.5
+png joint   section "-150,21,20,30,21,20" --viewall --projection=o -D section_x=-1.9
 view cover     cover     "-60,-90,110,32,20,18"
 view tray      tray      "-40,130,110,32,22,10"
 view plate     plate     "-60,-140,160,60,50,10"

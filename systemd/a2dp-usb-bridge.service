@@ -12,9 +12,13 @@ ExecStartPre=-/usr/sbin/rfkill unblock bluetooth
 ExecStart=/usr/bin/python3 /opt/a2dp-usb-bridge/main.py
 Restart=on-failure
 RestartSec=3
-# GPIO/SPI access; runs as root to keep it simple on a single-purpose
+# GPIO/LCD access; runs as root to keep it simple on a single-purpose
 # appliance (also needs the system D-Bus for BlueZ).
 User=root
+# The app draws over the console on the LCD. When it ends, give the screen
+# back, so the shutdown can be followed there (see lcd.py).
+TTYPath=/dev/tty1
+TTYReset=yes
 # /run/a2dp-usb-bridge for mpv's IPC socket (see radio.py).
 RuntimeDirectory=a2dp-usb-bridge
 RuntimeDirectoryMode=0700

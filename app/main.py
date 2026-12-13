@@ -4,7 +4,7 @@ Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
   KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd)
   KEY2  Internet radio (mpv subprocess; phone paused via AVRCP)
-  KEY3  Stop (radio off, BT paused via AVRCP)
+  KEY3  Stop (radio off, BT paused via AVRCP); held down: power off
 
 Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
@@ -29,6 +29,7 @@ PINS = {
     "up": 6, "down": 19, "left": 5, "right": 26, "press": 13,
     "key1": 21, "key2": 20, "key3": 16,
 }
+POWER_OFF_HOLD = 3            # seconds KEY3 is held down to power off
 
 try:
     import RPi.GPIO as GPIO
@@ -53,7 +54,7 @@ def set_alsa_volume(percent):
 class App:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.mode = "BT"            # BT | RADIO | STOP
+        self.mode = "BT"            # BT | RADIO | STOP | OFF
         self.volume = cfg["volume"]
         self.lcd = LCD()
         self.bt = Bluetooth(cfg["bt_name"])
@@ -93,6 +94,15 @@ class App:
         self.mode = "STOP"
         log.info("mode: STOP")
 
+    def power_off(self):
+        """Shut the system down. systemd then ends this app, which puts the
+        console with the progress on the screen (see lcd.py)."""
+        log.info("powering off")
+        self.mode = "OFF"
+        if subprocess.run(["systemctl", "poweroff"]).returncode != 0:
+            log.error("powering off failed")
+            self.mode = "STOP"
+
     def change_volume(self, delta):
         self.volume = max(0, min(100, self.volume + delta))
         set_alsa_volume(self.volume)
@@ -100,6 +110,8 @@ class App:
 
     def on_button(self, name):
         log.info("button: %s (mode %s)", name, self.mode)
+        if self.mode == "OFF":
+            return
         self._show_press(name)
         if name == "key1":
             self.to_bt()
@@ -149,6 +161,9 @@ class App:
             return self._radio_view()
         if self.mode == "BT":
             return self._bt_view()
+        if self.mode == "OFF":
+            return View("OFF", "stopped", "電源を切ります",
+                        volume=self.volume)
         return View("STOP", "stopped", "停止中", "KEY1=BT\nKEY2=ラジオ",
                     volume=self.volume)
 
@@ -211,8 +226,10 @@ class App:
                     time.sleep(0.02)               # debounce
                     if GPIO.input(pin) == 0:
                         state[name] = 0
-                        held_since[name] = now
                         self.on_button(name)
+                        # Not from the press on: stopping can take seconds
+                        # if the phone does not answer.
+                        held_since[name] = time.monotonic()
                 elif level == 1:
                     state[name] = 1
                     held_since.pop(name, None)
@@ -221,6 +238,9 @@ class App:
                     if now - held_since.get(name, now) > 0.5:
                         held_since[name] = now - 0.35
                         self.on_button(name)
+                elif name == "key3" and self.mode != "OFF":
+                    if now - held_since.get(name, now) > POWER_OFF_HOLD:
+                        self.power_off()
             self.poll_radio()
             time.sleep(0.03)
 

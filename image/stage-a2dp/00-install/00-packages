@@ -4,7 +4,7 @@ rfkill
 mpv
 python3-pil
 python3-numpy
-python3-spidev
+console-setup
 python3-rpi.gpio
 python3-dbus
 python3-gi

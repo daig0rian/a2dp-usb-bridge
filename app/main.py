@@ -13,7 +13,9 @@ Joystick: up/down = volume (both modes, repeats while held),
 
 import glob
 import logging
+import signal
 import subprocess
+import sys
 import threading
 import time
 
@@ -297,7 +299,13 @@ def main():
     log.info("starting a2dp-usb-bridge: %s",
              {k: ("***" if k == "wifi_psk" and v else v)
               for k, v in cfg.items()})
-    App(cfg).run()
+    app = App(cfg)
+    # systemd ends the app with SIGTERM, also when the power goes off.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    try:
+        app.run()
+    finally:
+        app.radio.save_station()
 
 
 if __name__ == "__main__":

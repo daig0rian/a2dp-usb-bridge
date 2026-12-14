@@ -8,6 +8,7 @@ move SBC-decoded audio to the USB DAC. This module only does:
   * adapter setup: alias, discoverable, pairable;
   * AVRCP: read MediaPlayer1 Track metadata (Title/Artist/Status) for
     the LCD and send Play/Pause/Next/Previous back to the phone;
+  * connect the phone used last, at start-up and when asked to;
   * reconnect the phone when BlueALSA has lost its audio (see
     _check_audio_path).
 
@@ -58,10 +59,15 @@ CONFIRM_DELAY = 2
 RECONNECT_DELAY = 4
 RECONNECT_LIMIT = 3     # attempts in a row before giving up
 
+PHONE_PATH = "/var/lib/a2dp-usb-bridge/phone"   # BlueZ path, see _remember
+GOOD_CODECS = ("aptX-HD", "aptX")       # better than SBC, best first
+
 # Profiles a speaker needs. Pairing is auto-accepted (no UI), but any
 # other service a paired device asks for (serial port, networking,
 # file transfer, ...) is refused.
 _BT_BASE_UUID = "-0000-1000-8000-00805f9b34fb"
+AUDIO_SOURCE_UUID = "0000110a" + _BT_BASE_UUID
+AUDIO_SINK_UUID = "0000110b" + _BT_BASE_UUID
 AUDIO_SERVICE_UUIDS = frozenset("0000%s%s" % (short, _BT_BASE_UUID) for short in (
     "110a",   # Audio Source
     "110b",   # Audio Sink (A2DP)
@@ -132,6 +138,14 @@ class Bluetooth:
         self._check_timer = None
         self._reconnects = 0    # attempts since audio was last fine
         self._resume = False    # start playback again after reconnecting
+        self._ready = False     # BlueALSA can take a phone's sound
+        self._phone = self._load_phone()        # the one used last
+        # Paired phones. Until BlueZ is up, which takes a while at boot,
+        # the one used last is taken to be still paired.
+        self._phones = {self._phone} if self._phone else set()
+        self.connecting = _DBUS  # connecting a phone, or about to
+        self._wanted = True     # False: another source was chosen meanwhile
+        self._called = False    # connected from here: check the codec
         if _DBUS:
             threading.Thread(target=self._run, daemon=True,
                              name="bluetooth").start()
@@ -170,6 +184,7 @@ class Bluetooth:
             self._clear_player()
             self._reconnects = 0
             self._resume = False
+            self._ready = False
             return
         log.info("bluetoothd is up (%s)", owner)
         try:
@@ -195,6 +210,10 @@ class Bluetooth:
             except dbus.DBusException:
                 log.exception("setting adapter %s failed", key)
         log.info("BT adapter %s ready as %r", path, self.name)
+        try:
+            self._check_ready(props.Get(ADAPTER_IFACE, "UUIDs"))
+        except dbus.DBusException:
+            log.exception("reading the adapter's services failed")
 
     def _register_agent(self):
         manager = dbus.Interface(
@@ -216,6 +235,9 @@ class Bluetooth:
         if not adapters:
             log.warning("no Bluetooth adapter yet; will set it up when "
                         "it appears")
+        else:
+            self._phones = {p for p, i in objects.items()
+                            if i.get(DEVICE_IFACE, {}).get("Paired")}
         for path in adapters:
             self._setup_adapter(path)
         for path, ifaces in objects.items():
@@ -236,21 +258,33 @@ class Bluetooth:
         if PLAYER_IFACE in ifaces:
             self._player_path = path
             self._read_player(path)
-        if DEVICE_IFACE in ifaces and ifaces[DEVICE_IFACE].get("Connected"):
-            self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
+        if DEVICE_IFACE in ifaces:
+            if ifaces[DEVICE_IFACE].get("Paired"):
+                self._phones.add(path)
+            if ifaces[DEVICE_IFACE].get("Connected"):
+                self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
 
     def _on_interfaces_removed(self, path, ifaces):
+        if DEVICE_IFACE in ifaces:
+            self._phones.discard(path)
         if PLAYER_IFACE in ifaces and path == self._player_path:
             self._player_path = None
             self._clear_player()
 
     def _on_props_changed(self, iface, changed, invalidated, path=None):
+        if iface == DEVICE_IFACE and "Paired" in changed:
+            if changed["Paired"]:
+                self._phones.add(path)
+            else:
+                self._phones.discard(path)
         if iface == ADAPTER_IFACE:
             # Discoverable/Pairable reset when the adapter is power
             # cycled (rfkill, hciuart reset); re-apply on power-on.
             if changed.get("Powered"):
                 log.info("BT adapter %s powered on", path)
                 self._setup_adapter(path)
+            if "UUIDs" in changed:
+                self._check_ready(changed["UUIDs"])
         elif iface == PLAYER_IFACE:
             self._player_path = path
             self._apply_player_props(changed)
@@ -306,6 +340,58 @@ class Bluetooth:
             return ms / 1000 + time.monotonic() - since
         return ms / 1000
 
+    # -- connecting the phone --------------------------------------------
+    @property
+    def paired(self):
+        return bool(self._phones)
+
+    def connect(self):
+        """Connect the phone used last, unless one is connected."""
+        self._wanted = True
+        if self.device_name or self.connecting or not self.paired:
+            return
+        self._reconnects = 0
+        self.connecting = True
+        if self._ready:         # else _check_ready does it
+            GLib.idle_add(self._call_phone)
+
+    def _check_ready(self, uuids):
+        """The adapter offers the audio sink service once BlueALSA has
+        started; at boot that is some 20 s after the adapter appears."""
+        was_ready, self._ready = self._ready, AUDIO_SINK_UUID in uuids
+        if self._ready and not was_ready and self.connecting:
+            # A little later, when all codecs are registered.
+            GLib.timeout_add_seconds(CHECK_DELAY, self._call_phone)
+
+    def _call_phone(self):
+        if self.connecting:
+            if self.device_name or not self._phones:
+                self.connecting = False
+            else:
+                self._called = True
+                self._connect(self._phone if self._phone in self._phones
+                              else min(self._phones))
+        return False                    # one-shot timer
+
+    @staticmethod
+    def _load_phone():
+        try:
+            with open(PHONE_PATH, encoding="utf-8") as fh:
+                return fh.read().strip()
+        except (OSError, ValueError):
+            return ""                   # none so far
+
+    def _remember(self, device):
+        """Keep the phone in use for the next start."""
+        if device == self._phone:
+            return
+        self._phone = str(device)
+        try:
+            with open(PHONE_PATH, "w", encoding="utf-8") as fh:
+                fh.write(self._phone + "\n")
+        except OSError as exc:
+            log.warning("BT: cannot save the phone: %s", exc)
+
     # -- lost audio path -------------------------------------------------
     def _schedule_check(self, delay=CHECK_DELAY, suspect=None):
         if self._check_timer is not None:
@@ -331,8 +417,10 @@ class Bluetooth:
             if not transports:
                 return False            # disconnected meanwhile
             with_pcm = {
-                ifaces[BLUEALSA_PCM_IFACE]["Device"]
-                for ifaces in self._objects(BLUEALSA, BLUEALSA_PATH).values()
+                ifaces[BLUEALSA_PCM_IFACE]["Device"]:
+                    (path, ifaces[BLUEALSA_PCM_IFACE].get("Codec"))
+                for path, ifaces in self._objects(
+                    BLUEALSA, BLUEALSA_PATH).items()
                 if BLUEALSA_PCM_IFACE in ifaces}
         except dbus.DBusException as exc:
             log.warning("checking the BT audio path failed: %s", exc)
@@ -340,13 +428,39 @@ class Bluetooth:
         lost = [(path, device) for path, device in transports.items()
                 if device not in with_pcm]
         if not lost:
+            device = next(iter(transports.values()))
+            self._remember(device)
             self._reconnects = 0
+            if self._called:
+                self._called = False
+                self._improve_codec(*with_pcm[device])
             self._resume_playback()
         elif suspect in lost:
             self._reconnect(suspect[1])
         else:
             self._schedule_check(CONFIRM_DELAY, lost[0])
         return False                    # one-shot timer
+
+    def _improve_codec(self, pcm_path, codec):
+        """A phone that connects chooses the codec itself, usually its best.
+        Connected from here it can end up with SBC instead."""
+        if codec != "SBC":
+            return
+        pcm = dbus.Interface(
+            self._bus.get_object(BLUEALSA, pcm_path, introspect=False),
+            BLUEALSA_PCM_IFACE)
+        try:
+            codecs = pcm.GetCodecs(timeout=10)
+        except dbus.DBusException as exc:
+            log.warning("reading the BT codecs failed: %s", exc)
+            return
+        better = next((c for c in GOOD_CODECS if c in codecs), None)
+        if better:
+            pcm.SelectCodec(
+                better, dbus.Dictionary(signature="sv"),
+                reply_handler=lambda: log.info("BT codec: %s", better),
+                error_handler=lambda exc: log.warning(
+                    "BT codec %s failed: %s", better, exc))
 
     def _objects(self, service, path):
         om = dbus.Interface(
@@ -358,6 +472,8 @@ class Bluetooth:
             return
         # The phone pauses when it is disconnected.
         self._resume = self._resume or self.status == "playing"
+        self.connecting = self._wanted = True
+        self._called = False            # leave the codec to the phone
         log.warning("BT audio lost (codec changed?); reconnecting %s", device)
 
         def connect_later(*_error):
@@ -369,24 +485,40 @@ class Bluetooth:
             reply_handler=connect_later, error_handler=connect_later)
 
     def _connect(self, device):
+        def connected():
+            self.connecting = False
+            log.info("BT connected %s", device)
+            if not self._wanted:
+                # Or the phone would send its sound here, unheard.
+                self._device(device).Disconnect(
+                    reply_handler=lambda: None,
+                    error_handler=lambda exc: None)
+
         def failed(exc):
-            log.warning("BT reconnect failed: %s", exc)
-            if self._may_reconnect():
+            if exc.get_dbus_name() == "org.bluez.Error.AlreadyConnected":
+                connected()
+                return
+            log.warning("BT connecting failed: %s", exc)
+            if self.connecting and self._may_reconnect():
                 GLib.timeout_add_seconds(
                     RECONNECT_DELAY, self._connect, device)
 
-        # The new transport triggers the next check.
-        self._device(device).Connect(
-            reply_handler=lambda: log.info("BT reconnected %s", device),
-            error_handler=failed, timeout=60)
+        if self.connecting:             # not given up meanwhile
+            # By profile: a plain Connect may choose Bluetooth LE, which has
+            # no A2DP. BlueZ adds AVRCP by itself. The new transport triggers
+            # the next check.
+            self._device(device).ConnectProfile(
+                AUDIO_SOURCE_UUID,
+                reply_handler=connected, error_handler=failed, timeout=60)
         return False                    # one-shot timer
 
     def _may_reconnect(self):
         if self._reconnects >= RECONNECT_LIMIT:
-            log.error("BT audio not restored after %d attempts; giving up",
-                      self._reconnects)
+            log.warning("BT not connected after %d more attempts; giving up",
+                        self._reconnects)
             self._reconnects = 0
             self._resume = False
+            self.connecting = self._called = False
             return False
         self._reconnects += 1
         return True
@@ -416,8 +548,10 @@ class Bluetooth:
         self._control("Pause" if self.status == "playing" else "Play")
 
     def pause(self):
-        """Pause if playing, and stay paused after a reconnect."""
+        """Another source was chosen: pause if playing, and do not connect
+        a phone any more."""
         self._resume = False
+        self.connecting = self._wanted = self._called = False
         if self.status == "playing":
             self._control("Pause")
 

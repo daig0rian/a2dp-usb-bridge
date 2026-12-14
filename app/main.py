@@ -2,7 +2,8 @@
 
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
-  KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd)
+  KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd);
+        connects the phone used last if none is connected
   KEY2  Internet radio (mpv subprocess; phone paused via AVRCP)
   KEY3  Stop (radio off, BT paused via AVRCP); held down: power off
 
@@ -101,6 +102,7 @@ class App:
         self.radio.stop()
         self.mode = "BT"
         log.info("mode: BT")
+        self.bt.connect()
 
     def to_radio(self):
         # Modes are exclusive: the phone would otherwise keep streaming
@@ -239,9 +241,17 @@ class App:
                         bt.device_name,
                         None if elapsed is None else int(elapsed),
                         self.volume)
-        return View("BT", "stopped", self.cfg["bt_name"],
-                    "%s\n待機中" % bt.device_name if bt.device_name
-                    else "ペアリング待ち", volume=self.volume)
+        state = "stopped"
+        if bt.device_name:
+            info = "%s\n待機中" % bt.device_name
+        elif not bt.paired:
+            info = "ペアリング待ち"
+        elif bt.connecting:
+            state, info = "busy", "接続中"
+        else:
+            info = "接続待ち"
+        return View("BT", state, self.cfg["bt_name"], info,
+                    volume=self.volume)
 
     def poll_radio(self):
         # Reconnects a dead/failed stream (see RadioPlayer.poll).

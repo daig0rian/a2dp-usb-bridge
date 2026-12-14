@@ -380,6 +380,9 @@ class RadioPlayer:
                 "--audio-device=alsa/%s" % self.alsa_device,
                 "--audio-samplerate=48000",
                 "--audio-format=s16",
+                # The spectrum analyzer looks ahead in this buffer (LEAD in
+                # spectrum.py); mpv's own 0.1 s is too short for that.
+                "--alsa-buffer-time=200000",
                 # No Lua scripts: nothing here uses them, and the ytdl
                 # hook would run yt-dlp (seconds on a Zero W) whenever a
                 # stream fails to open, delaying the reconnect.

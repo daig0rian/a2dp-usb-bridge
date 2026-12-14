@@ -4,8 +4,9 @@ Both audio paths (mpv and bluealsa-aplay) play through the "a2dptap" ALSA
 plugin (alsa/pcm_a2dptap.c), which keeps the last second or so of audio in
 a ring buffer in shared memory. Audio is written there when it enters the
 sound card's buffer, up to half a second before it is heard, so the kernel
-is asked how far playback is behind and the window is taken from there.
-That keeps the bars in step with the sound.
+is asked how far playback is behind. Calculating the bars and sending them
+to the LCD takes time too, so the window is taken where playback will be
+when they are on the screen. That keeps the bars in step with the sound.
 
 Reading never affects playback. With no ring or nothing playing the bars
 just fall to zero.
@@ -26,6 +27,13 @@ BANDS = 19
 FFT_SIZE = 2048                # 43 ms at 48 kHz; separates the bass bars
 F_LOW, F_HIGH = 50, 16000      # Hz
 
+# Seconds from reading the audio to the middle of the time its bars are
+# seen, measured on the Zero W: 20 ms to calculate and draw, 30 ms until the
+# LCD shows them (the kernel waits up to 20 ms, see fps in config-a2dp.txt)
+# and half of a 50 ms frame. The players' ALSA buffers must be longer than
+# this plus half an FFT window, or there is no audio to look ahead to.
+LEAD = 0.075
+
 RANGE_DB = 28                  # level difference from empty to full bar
 TILT_DB = 1.5                  # per octave; music is weaker towards treble
 FLOOR_DB = -62                 # auto gain never amplifies beyond this
@@ -37,7 +45,8 @@ PEAK_GRAVITY = 1.6             # full heights per second^2
 
 
 class Tap:
-    """Reads the audio being heard from the plugin's ring buffer."""
+    """Reads the audio around the one being heard from the plugin's ring
+    buffer."""
 
     def __init__(self, path=TAP_PATH, proc="/proc/asound"):
         self.path = path
@@ -84,14 +93,17 @@ class Tap:
                     return max(0, int(line.split(":")[1]))
         return None
 
-    def read(self, count):
-        """The last `count` frames heard, mono, -1..1; None if silent."""
+    def read(self, count, ahead=0):
+        """`count` frames, mono, -1..1, with the one heard `ahead` seconds
+        from now in the middle, or the latest there are if it is not written
+        yet; None if silent."""
         delay = self._delay()
         if delay is None or (self._head is None and not self._open()):
             return None
         self.rate = int(self._head[1]) or 48000
         frames = len(self._pcm)
-        end = int(self._head[3]) - min(delay, frames - count)
+        behind = delay - round(ahead * self.rate) - count // 2
+        end = int(self._head[3]) - min(max(behind, 0), frames - count)
         start = (end - count) % frames
         part = self._pcm[start:start + count]
         if len(part) < count:
@@ -140,7 +152,7 @@ class Spectrum:
         return np.clip((db - self._gain_ref) / RANGE_DB + 1, 0, 1)
 
     def update(self, dt):
-        samples = self.tap.read(FFT_SIZE)
+        samples = self.tap.read(FFT_SIZE, LEAD)
         if samples is None:
             target = 0
         else:

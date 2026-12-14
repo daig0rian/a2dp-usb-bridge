@@ -120,7 +120,7 @@ top_vents     = true;
 // stood up) had them turned 180 degrees round against the header; these
 // are turned back, so the keys are at the Pi's microSD end, as on the
 // real boards.
-win_c     = [65 - 30.6, 30 - 14.65];   // LCD window centre
+win_c     = [65 - 30.9, 30 - 14.65];   // LCD window centre (x set on a real HAT)
 win       = [25.5, 24.7];    // window at the plate's inner face
 win_ch    = 1.0;             // 45 deg chamfer towards the outside
 bezel_w   = 1.6;             // frame around the window, down to the LCD
@@ -134,7 +134,6 @@ bezel_gap = lcd_h + lcd_clr; // bezel above HAT PCB top
 // side (turned like the rest, see above).
 joy_c      = [65 - 7.26, 30 - (hat_h - 20.07 + 19.29) / 2];
 joy_unit   = 20.07 + 19.29 - hat_h;   // square body, ~9.2 mm
-joy_hole_d = 8.0;
 
 key_x    = 65 - 56.75;
 key_ys   = [30 - 20.55, 30 - 14.70, 30 - 8.85];   // KEY1 (top) first
@@ -147,7 +146,7 @@ key_flange_t = 0.8;
 key_protrude = 1.2;     // proud of the front panel at rest
 key_len      = top_above_hat + key_protrude - key_sw_h;   // rests on the switch
 
-joycap_d      = 7.0;
+joycap_d      = 8.0;
 joycap_above  = 1.4;        // cap top proud of the front panel (to the nearest layer)
 joy_stem      = 1.83;       // joystick's square stem (measured)
 joy_stem_len  = 1.8;        // the square part's length, down from its tip (measured)
@@ -161,6 +160,13 @@ joycap_test_fits = [-0.05, 0, 0.05, 0.10, 0.15];   // 1..5 notches
 // part less the click, the cap lands on the joystick and it no longer clicks.
 joycap_sock_h = 7 * layer_h;
 joy_body_h    = 1.90;       // HAT PCB top -> top of the joystick body (3.53)
+// The cap's hole in the cover: a cone, wider at the front, as the cap moves
+// further there when the stick is tilted. Its diameter at the panel's inner
+// and outer face, and its centre's offset from joy_c (x, v): to the left and
+// up, seen from the front, where the stick sits on a real HAT. That varies
+// from board to board.
+joy_hole_d    = [joycap_d + 2.0, joycap_d + 3.6];
+joy_hole_off  = [0.3, -0.3];
 
 /* ---------- Pi Zero connectors (board frame, official drawing) ---------- */
 hdmi_x = 12.4;  hdmi_open = [15.0, 9.0];   // mini-HDMI plug overmould
@@ -396,6 +402,14 @@ module columns() difference() {
     }
 }
 
+// the joystick's hole, through a panel from w0 to w0 + t (HAT frame)
+module joy_hole(w0, t)
+    translate([joy_c[0] + joy_hole_off[0], joy_c[1] + joy_hole_off[1], w0]) {
+        translate([0, 0, -1]) cylinder(d = joy_hole_d[0], h = 1.01);
+        cylinder(d1 = joy_hole_d[0], d2 = joy_hole_d[1], h = t);
+        translate([0, 0, t - 0.01]) cylinder(d = joy_hole_d[1], h = 1);
+    }
+
 // Inside, the cover is nowhere narrower than the boards' room behind the
 // front panel but at the back screws' columns, which the Pi passes under
 // and the HAT in front of (see col_z); the rebate for the tray's tongue
@@ -428,8 +442,7 @@ module cover() {
             cylinder(d = screw_pilot, h = screw_len - wall - seam_gap + 0.5);
         on_hat() {
             window_cut();
-            translate([joy_c[0], joy_c[1], under_w - 1])
-                cylinder(d = joy_hole_d, h = plate_t + 2);
+            joy_hole(under_w, plate_t);
             for (y = key_ys)
                 translate([key_x - key_hole[0] / 2, y - key_hole[1] / 2, under_w - 1])
                     cube([key_hole[0], key_hole[1], plate_t + 2]);
@@ -500,7 +513,7 @@ module fit_test() {
     difference() {
         rrect([-2.5, -2.5], [pcb_w + 2.5, hat_h + 2.5], 3, 0, t);
         translate([win_c[0] - win[0] / 2, win_c[1] - win[1] / 2, -1]) cube([win[0], win[1], t + 2]);
-        translate([joy_c[0], joy_c[1], -1]) cylinder(d = joy_hole_d, h = t + 2);
+        joy_hole(0, t);
         for (y = key_ys)
             translate([key_x - key_hole[0] / 2, y - key_hole[1] / 2, -1])
                 cube([key_hole[0], key_hole[1], t + 2]);
@@ -641,7 +654,7 @@ module spacers_print() color(part_col) for (i = [0 : 7]) translate([(i % 4) * (s
     difference() { cylinder(d = spacer_d, h = hat_spacer); translate([0, 0, -1]) cylinder(d = screw_clear, h = hat_spacer + 2); }
 module joycap_test_print()
     for (i = [0 : len(joycap_test_fits) - 1])
-        translate([i * 10, 0, 0]) joycap_print(joycap_test_fits[i], i + 1);
+        translate([i * (joycap_d + 4), 0, 0]) joycap_print(joycap_test_fits[i], i + 1);
 
 module plate() {
     tray_print();

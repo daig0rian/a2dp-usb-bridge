@@ -4,7 +4,8 @@ Stations: every SomaFM channel. The list below is what SomaFM had when
 it was written; at start-up it is replaced by SomaFM's current list
 (channels.json), so new and seasonal channels show up without a code
 change. Streams are plain Icecast MP3 at 128 kbps on several mirror
-servers; a reconnect moves on to the next mirror.
+servers; a reconnect moves on to the next mirror. The station chosen last
+is saved when the app ends and is the first one next time.
 
 Playback is an mpv subprocess pinned to ALSA at 48 kHz (the CM108 in
 the target amp only does 16bit/48kHz). Launching mpv takes the Zero W
@@ -57,6 +58,7 @@ MPV_READY_SECS = 30  # longest wait for a new mpv to answer
 # another local user could pre-create or swap the path.
 IPC_PATH = os.path.join(
     os.environ.get("RUNTIME_DIRECTORY", "/run/a2dp-usb-bridge"), "mpv.sock")
+STATION_PATH = "/var/lib/a2dp-usb-bridge/station"   # id and name
 
 
 class Station:
@@ -125,6 +127,11 @@ STATIONS = [Station(i, n) for i, n in (
 )]
 
 
+def valid_id(ident):
+    """The id goes into a URL: accept only what SomaFM uses."""
+    return isinstance(ident, str) and re.fullmatch(r"[a-z0-9]+", ident)
+
+
 def fetch_stations():
     """SomaFM's current channel list (network I/O)."""
     with urllib.request.urlopen(CHANNELS_URL, timeout=10) as resp:
@@ -132,9 +139,7 @@ def fetch_stations():
     stations = []
     for ch in channels:
         ident, name = ch.get("id"), (ch.get("title") or "").strip()
-        # The id goes into a URL: accept only what SomaFM uses.
-        if isinstance(ident, str) and re.fullmatch(r"[a-z0-9]+", ident) \
-                and name:
+        if valid_id(ident) and name:
             stations.append(Station(ident, name))
     if not stations:
         raise ValueError("no channels in %s" % CHANNELS_URL)
@@ -163,6 +168,8 @@ class RadioPlayer:
         self._gen = 0
         self._lock = threading.Lock()
         self.stations = list(STATIONS)
+        self._saved = None       # the station in STATION_PATH, as text
+        self._load_station()
         threading.Thread(target=self._refresh_stations, daemon=True,
                          name="stations").start()
         try:
@@ -173,6 +180,38 @@ class RadioPlayer:
     @property
     def station(self):
         return self.stations[self.index]
+
+    def _load_station(self):
+        """Select the station saved last. One that is not in the built-in
+        list is added, so it can be played before SomaFM's list is there."""
+        try:
+            with open(STATION_PATH, encoding="utf-8") as fh:
+                text = fh.read().strip()
+        except (OSError, ValueError):
+            return                 # none saved yet
+        ident, _, name = text.partition(" ")
+        if not (valid_id(ident) and name):
+            return
+        self._saved = text
+        ids = [st.id for st in self.stations]
+        if ident not in ids:
+            ids.append(ident)
+            self.stations.append(Station(ident, name))
+        self.index = ids.index(ident)
+
+    def save_station(self):
+        """Keep the selected station for the next start. Writes to the SD
+        card only if it is another one than last time."""
+        with self._lock:
+            text = "%s %s" % (self.station.id, self.station.name)
+        if text == self._saved:
+            return
+        try:
+            with open(STATION_PATH, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+            self._saved = text
+        except OSError as exc:
+            log.warning("radio: cannot save the station: %s", exc)
 
     def _refresh_stations(self):
         """Thread: replace the built-in list with SomaFM's current one,

@@ -40,16 +40,37 @@ except ImportError:
     _GPIO = False
 
 
+# Names of the volume control, which vary by device. The one that worked
+# last is moved to the front: each try takes 80 ms on a Zero W.
+_controls = ["PCM", "Speaker", "Speaker Volume", "Master", "Headphone"]
+
+
+def _amixer_set(control, value):
+    """Set a control and return its new state as amixer prints it, such as
+    "[80%] [-10.00dB] [on]"; empty if there is no such control."""
+    result = subprocess.run(
+        ["amixer", "sset", control, value],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return result.stdout if result.returncode == 0 else b""
+
+
 def set_alsa_volume(percent):
-    """Best-effort volume on the (only) USB card. Control names vary
-    by device; try the usual ones and ignore failures."""
-    for control in ("PCM", "Speaker", "Speaker Volume", "Master",
-                    "Headphone"):
-        rc = subprocess.run(
-            ["amixer", "-q", "sset", control, "%d%%" % percent],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
-        if rc == 0:
-            return
+    """Set the volume of the (only) USB card, and mute it at 0 %: the lowest
+    volume can still be heard. Returns False if the card cannot do that, or
+    if there is no card."""
+    for control in list(_controls):
+        state = _amixer_set(control, "%d%%" % percent)
+        if b"%]" not in state:      # maybe just a mute switch
+            continue
+        # Without a switch there is neither [on] nor [off].
+        if percent == 0 and b"[on]" in state:
+            state = _amixer_set(control, "mute")
+        elif percent > 0 and b"[off]" in state:
+            _amixer_set(control, "unmute")
+        _controls.remove(control)
+        _controls.insert(0, control)
+        return percent > 0 or b"[off]" in state
+    return False
 
 
 def wait_for_sound_card():
@@ -67,6 +88,7 @@ class App:
         self.cfg = cfg
         self.mode = "BT"            # BT | RADIO | STOP | OFF
         self.volume = cfg["volume"]
+        self._volume_lock = threading.Lock()
         self.lcd = LCD()
         self.bt = Bluetooth(cfg["bt_name"])
         self.radio = RadioPlayer(cfg["alsa_device"], self.volume)
@@ -95,6 +117,7 @@ class App:
 
     def _radio_worker(self, token):
         try:
+            self.apply_volume()     # the USB device may be another one now
             self.radio.start(token)
         except Exception:
             log.exception("radio start failed")
@@ -116,12 +139,18 @@ class App:
 
     def _init_volume(self):
         wait_for_sound_card()
-        set_alsa_volume(self.volume)
+        self.apply_volume()
+
+    def apply_volume(self):
+        """Set the volume in one place only, or the radio would be turned
+        down twice: on the USB device, or in mpv if the device cannot."""
+        with self._volume_lock:
+            on_device = set_alsa_volume(self.volume)
+            self.radio.set_volume(100 if on_device else self.volume)
 
     def change_volume(self, delta):
         self.volume = max(0, min(100, self.volume + delta))
-        set_alsa_volume(self.volume)
-        self.radio.set_volume(self.volume)
+        self.apply_volume()
 
     def on_button(self, name):
         log.info("button: %s (mode %s)", name, self.mode)

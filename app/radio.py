@@ -147,7 +147,7 @@ class RadioPlayer:
 
     def __init__(self, alsa_device="default", volume=80):
         self.alsa_device = alsa_device
-        self.volume = volume
+        self.volume = volume     # in mpv, on top of the USB device's own
         self.index = 0
         self._mpv = None         # the mpv process, playing or idle
         self.playing = False     # a stream is loaded
@@ -458,7 +458,9 @@ class RadioPlayer:
                 self._get_property("audio-params/samplerate"))
 
     def set_volume(self, volume):
-        self.volume = max(0, min(100, volume))
+        if volume == self.volume:
+            return
+        self.volume = volume
         if self.playing:
             self._ipc(["set_property", "volume", self.volume])
 

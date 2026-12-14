@@ -23,7 +23,7 @@ DEFAULTS = {
     "wifi_psk": "",
     "hostname": "a2dp-usb-bridge",
     "bt_name": "a2dp-usb-bridge",
-    "volume": "80",          # percent, applied to mpv and ALSA mixer
+    "volume": "80",          # percent, at start-up
     "alsa_device": "default",  # mpv --audio-device=alsa/<this>
 }
 

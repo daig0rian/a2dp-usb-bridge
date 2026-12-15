@@ -8,7 +8,9 @@ move SBC-decoded audio to the USB DAC. This module only does:
   * adapter setup: alias, discoverable, pairable;
   * AVRCP: read MediaPlayer1 Track metadata (Title/Artist/Status) for
     the LCD and send Play/Pause/Next/Previous back to the phone;
-  * connect the phone used last, at start-up and when asked to;
+  * connect the phone used last, at start-up and when Bluetooth is
+    chosen; disconnect it when another source is chosen; tell main.py
+    when a phone connects by itself (see chosen_on_phone);
   * reconnect the phone when BlueALSA has lost its audio (see
     _check_audio_path).
 
@@ -144,8 +146,13 @@ class Bluetooth:
         # the one used last is taken to be still paired.
         self._phones = {self._phone} if self._phone else set()
         self.connecting = _DBUS  # connecting a phone, or about to
-        self._wanted = True     # False: another source was chosen meanwhile
+        self._wanted = True     # Bluetooth is the source chosen
         self._called = False    # connected from here: check the codec
+        self._dropping = set()  # devices being disconnected from here
+        self._calling = None    # device being connected from here
+        # A phone connected by itself while another source was chosen:
+        # main.py switches to Bluetooth.
+        self.chosen_on_phone = False
         if _DBUS:
             threading.Thread(target=self._run, daemon=True,
                              name="bluetooth").start()
@@ -185,6 +192,8 @@ class Bluetooth:
             self._reconnects = 0
             self._resume = False
             self._ready = False
+            self._dropping.clear()
+            self._calling = None
             return
         log.info("bluetoothd is up (%s)", owner)
         try:
@@ -247,11 +256,11 @@ class Bluetooth:
             if DEVICE_IFACE in ifaces and ifaces[DEVICE_IFACE].get("Connected"):
                 self.device_name = str(ifaces[DEVICE_IFACE].get("Name", ""))
             if TRANSPORT_IFACE in ifaces:
-                self._schedule_check()
+                self._on_transport(ifaces[TRANSPORT_IFACE]["Device"])
 
     def _on_interfaces_added(self, path, ifaces):
         if TRANSPORT_IFACE in ifaces:
-            self._schedule_check()
+            self._on_transport(ifaces[TRANSPORT_IFACE]["Device"])
         if ADAPTER_IFACE in ifaces:
             log.info("BT adapter %s appeared", path)
             self._setup_adapter(path)
@@ -300,6 +309,23 @@ class Bluetooth:
             else:
                 self.device_name = ""
                 self._clear_player()
+                if path in self._dropping:
+                    self._dropping.discard(path)
+                    if self._wanted:    # Bluetooth chosen again meanwhile
+                        self.connect()
+
+    def _on_transport(self, device):
+        """A phone has connected its sound."""
+        device = str(device)
+        if not self._wanted:
+            if device == self._calling or device in self._dropping:
+                # Connected from here before another source was chosen.
+                self._drop(device)
+                return
+            log.info("BT %s connected by itself; switching to Bluetooth",
+                     device)
+            self._wanted = self.chosen_on_phone = True
+        self._schedule_check()
 
     def _clear_player(self):
         self.title = self.artist = self.status = ""
@@ -346,7 +372,8 @@ class Bluetooth:
         return bool(self._phones)
 
     def connect(self):
-        """Connect the phone used last, unless one is connected."""
+        """Bluetooth was chosen: connect the phone used last, unless one is
+        connected."""
         self._wanted = True
         if self.device_name or self.connecting or not self.paired:
             return
@@ -409,6 +436,8 @@ class Bluetooth:
         until it connects again.
         """
         self._check_timer = None
+        if not self._wanted:
+            return False                # being disconnected
         try:
             transports = {
                 path: ifaces[TRANSPORT_IFACE]["Device"]
@@ -472,7 +501,7 @@ class Bluetooth:
             return
         # The phone pauses when it is disconnected.
         self._resume = self._resume or self.status == "playing"
-        self.connecting = self._wanted = True
+        self.connecting = True
         self._called = False            # leave the codec to the phone
         log.warning("BT audio lost (codec changed?); reconnecting %s", device)
 
@@ -486,18 +515,17 @@ class Bluetooth:
 
     def _connect(self, device):
         def connected():
+            self._calling = None
             self.connecting = False
             log.info("BT connected %s", device)
-            if not self._wanted:
-                # Or the phone would send its sound here, unheard.
-                self._device(device).Disconnect(
-                    reply_handler=lambda: None,
-                    error_handler=lambda exc: None)
+            if not self._wanted:        # another source chosen meanwhile
+                self._drop(device)
 
         def failed(exc):
             if exc.get_dbus_name() == "org.bluez.Error.AlreadyConnected":
                 connected()
                 return
+            self._calling = None
             log.warning("BT connecting failed: %s", exc)
             if self.connecting and self._may_reconnect():
                 GLib.timeout_add_seconds(
@@ -507,10 +535,38 @@ class Bluetooth:
             # By profile: a plain Connect may choose Bluetooth LE, which has
             # no A2DP. BlueZ adds AVRCP by itself. The new transport triggers
             # the next check.
+            self._calling = str(device)
             self._device(device).ConnectProfile(
                 AUDIO_SOURCE_UUID,
                 reply_handler=connected, error_handler=failed, timeout=60)
         return False                    # one-shot timer
+
+    def _drop_all(self):
+        if self._wanted:                # Bluetooth chosen again meanwhile
+            return False
+        try:
+            objects = self._objects(BLUEZ, "/")
+        except dbus.DBusException as exc:
+            log.warning("finding the connected BT devices failed: %s", exc)
+            return False
+        for path, ifaces in objects.items():
+            if ifaces.get(DEVICE_IFACE, {}).get("Connected"):
+                self._drop(path)
+        return False                    # one-shot
+
+    def _drop(self, device):
+        device = str(device)
+        if device in self._dropping:
+            return
+        log.info("BT disconnecting %s", device)
+        self._dropping.add(device)
+
+        def failed(exc):
+            self._dropping.discard(device)
+            log.warning("BT disconnecting failed: %s", exc)
+
+        self._device(device).Disconnect(
+            reply_handler=lambda: None, error_handler=failed)
 
     def _may_reconnect(self):
         if self._reconnects >= RECONNECT_LIMIT:
@@ -547,13 +603,17 @@ class Bluetooth:
     def play_pause(self):
         self._control("Pause" if self.status == "playing" else "Play")
 
-    def pause(self):
-        """Another source was chosen: pause if playing, and do not connect
-        a phone any more."""
+    def disconnect(self):
+        """Another source was chosen: pause the phone and disconnect it, and
+        do not connect one any more."""
         self._resume = False
         self.connecting = self._wanted = self._called = False
+        self.chosen_on_phone = False
         if self.status == "playing":
+            # Or a player may go on from the phone's own speaker.
             self._control("Pause")
+        if self._bus:
+            GLib.idle_add(self._drop_all)
 
     def next_track(self):
         self._control("Next")

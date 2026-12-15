@@ -3,9 +3,11 @@
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
   KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd);
-        connects the phone used last if none is connected
-  KEY2  Internet radio (mpv subprocess; phone paused via AVRCP)
-  KEY3  Stop (radio off, BT paused via AVRCP); held down: power off
+        connects the phone used last if none is connected. A phone that
+        connects by itself also switches to Bluetooth.
+  KEY2  Internet radio (mpv subprocess; phone paused and disconnected)
+  KEY3  Stop (radio off, phone paused and disconnected); held down:
+        power off
 
 Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
@@ -107,7 +109,7 @@ class App:
     def to_radio(self):
         # Modes are exclusive: the phone would otherwise keep streaming
         # into bluealsa-aplay, which holds the USB DAC mpv needs.
-        self.bt.pause()
+        self.bt.disconnect()
         self.mode = "RADIO"
         log.info("mode: RADIO")
         self._start_radio(self.radio.select())
@@ -128,7 +130,7 @@ class App:
 
     def stop_all(self):
         self.radio.stop()
-        self.bt.pause()
+        self.bt.disconnect()
         self.mode = "STOP"
         log.info("mode: STOP")
 
@@ -260,6 +262,13 @@ class App:
             if token is not None:
                 self._start_radio(token)
 
+    def poll_bt(self):
+        # In this thread, in turn with the buttons.
+        if self.bt.chosen_on_phone:
+            self.bt.chosen_on_phone = False
+            if self.mode in ("RADIO", "STOP"):
+                self.to_bt()
+
     # -- main loop -------------------------------------------------------
     def run(self):
         threading.Thread(target=self._init_volume, daemon=True).start()
@@ -267,6 +276,7 @@ class App:
         if not _GPIO:
             while True:            # headless: no buttons to watch
                 self.poll_radio()
+                self.poll_bt()
                 time.sleep(1)
         GPIO.setmode(GPIO.BCM)
         GPIO.setwarnings(False)
@@ -298,6 +308,7 @@ class App:
                     if now - held_since.get(name, now) > POWER_OFF_HOLD:
                         self.power_off()
             self.poll_radio()
+            self.poll_bt()
             time.sleep(0.03)
 
 

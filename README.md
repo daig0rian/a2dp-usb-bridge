@@ -2,33 +2,39 @@
 
 English | [日本語](README.ja.md)
 
-A Bluetooth receiver for USB audio devices, built with a
-Raspberry Pi Zero W + Waveshare LCD HAT.
+A '90s-style internet radio tuner for your amp, built with a
+Raspberry Pi Zero W + Waveshare LCD HAT. It plays SomaFM with no phone
+needed, and takes your phone's music over Bluetooth too.
 
 <!-- Photo of the device in use goes here. -->
 
 Write the image to an SD card, put your Wi-Fi details in a text file on it,
-and power on. Then choose `pi-zero-tuner` in your phone's Bluetooth settings,
-and that's it.
+connect it to your amp and power on. Press a key, and the radio plays.
+To play from your phone instead, choose `pi-zero-tuner` in its Bluetooth
+settings.
 
 ## Features
 
-- **Bluetooth for your USB audio device.** Listen to your phone's music
-  wirelessly through an amp with a USB input, for example.
-- **A '90s music player screen** that shows the track and a spectrum
-  analyzer.
-- **Lightweight.** Runs on a single Raspberry Pi Zero W.
+- **Internet radio, no phone needed.** All of SomaFM's channels (about 50),
+  switched with the buttons.
+- **A '90s music player screen** that shows the station, the track and a
+  spectrum analyzer. Nice to leave on and look at.
+- **Plugs into your amp over USB.** Into an amp with a USB input, or through
+  an inexpensive USB audio adapter and a 3.5 mm to RCA cable into an amp's
+  line input.
+- **Bluetooth input.** Now and then, play your phone's music through the
+  same amp.
 - **A case that looks like audio gear.** Print it on a 3D printer: screen
   and buttons on the front, cables at the back.
-- **Internet radio.** About 50 SomaFM stations, switched with the buttons.
-  No phone needed.
+- **Lightweight.** Runs on a single Raspberry Pi Zero W.
 
 ## What you need
 
 - Raspberry Pi Zero W
 - Waveshare 1.3inch LCD HAT (240×240, a joystick and three keys)
-- A USB audio device, such as an amp with a USB input. It was made for one
-  with a CM108 (16-bit, 48 kHz).
+- A USB audio device: an amp with a USB input, or a USB audio adapter with
+  a 3.5 mm output (and a 3.5 mm to RCA cable for an amp's line input). It
+  was made for one with a CM108 (16-bit, 48 kHz).
 - A micro USB OTG cable for it. It goes in the Pi's USB port, not PWR IN.
 - A microSD card and a micro USB power supply
 - Optional: the case (see [Case](#case))
@@ -42,10 +48,10 @@ and that's it.
 3. On the card's boot partition, open `pi-zero-tuner.conf` and fill in
    `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
-4. Put the card in the Pi and power it on. The first boot sets up the Wi-Fi
-   and the host name.
-5. On your phone, choose `pi-zero-tuner` in the Bluetooth settings. No PIN
-   is needed.
+4. Connect the USB audio device to your amp, put the card in the Pi and
+   power it on. The first boot sets up the Wi-Fi and the host name.
+5. Press KEY2, and the radio plays. To play from your phone, choose
+   `pi-zero-tuner` in its Bluetooth settings; no PIN is needed.
 
 ### Settings
 
@@ -94,6 +100,17 @@ unplug the power. To turn it on again, plug the power back in. While it
 starts up and shuts down, the screen shows the Linux console, so you can see
 how far along it is.
 
+### Radio
+
+All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
+San Francisco (51 in December 2026). The list is fetched from SomaFM at
+start-up, so new and seasonal channels appear by themselves; if it can't be
+fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
+a stream that drops is reconnected through the next server.
+
+The radio starts with the station that was selected when the device was
+last powered off with KEY3.
+
 ### Bluetooth
 
 The phone is connected only in Bluetooth mode. Switching to the radio or
@@ -111,17 +128,6 @@ refused. As with any Bluetooth speaker, anyone nearby can pair and play.
 The Zero W shares one antenna between Wi-Fi and Bluetooth, and both would
 need the USB audio device, so Bluetooth and the radio never play at the
 same time.
-
-### Radio
-
-All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
-San Francisco (51 in December 2026). The list is fetched from SomaFM at
-start-up, so new and seasonal channels appear by themselves; if it can't be
-fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
-a stream that drops is reconnected through the next server.
-
-The radio starts with the station that was selected when the device was
-last powered off with KEY3.
 
 ### Screen
 

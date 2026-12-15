@@ -2,10 +2,7 @@
 
 English | [日本語](README.ja.md)
 
-Turns a Raspberry Pi Zero W into a Bluetooth receiver that plays your
-phone's music through a USB audio device, such as an amp with a USB input.
-A small screen shows the track and a spectrum analyzer, and it can play
-internet radio too.
+A Bluetooth receiver for USB audio devices, built on a Raspberry Pi Zero W.
 
 <!-- Photo of the device in use goes here. -->
 
@@ -13,26 +10,17 @@ Write the image to an SD card, put your Wi-Fi details in a text file on it,
 and power on. Then choose `a2dp-usb-bridge` in your phone's Bluetooth settings,
 and that's it.
 
-## What it does
+## Features
 
-- **Bluetooth receiver.** Supports aptX HD, aptX and SBC. Shows the track
-  on the screen, and the buttons control playback on the phone. At
-  power-on, it connects to the phone used last.
-- **A '90s music player screen.** Its spectrum analyzer is corrected to move
-  with what you hear, not slightly ahead of it.
-- **Keeps the music going.** A problem in the screen doesn't stop the sound.
-  If Bluetooth drops, it reconnects and the track resumes where it was; a
-  radio stream reconnects through another server. A USB audio device
-  plugged in later is picked up.
-- **One Pi Zero W does it all.** Sound goes straight to ALSA, with no
-  PulseAudio or PipeWire in between, and comes before the screen, so it
-  rarely breaks up even on a Zero W.
-- **Safe by default.** SSH is off. Passwords are removed from the SD card
-  once applied, and Bluetooth accepts audio connections only.
-- **A case you can print,** with the screen and buttons on the front and the
-  cables at the back.
-- **Internet radio.** All SomaFM channels (ad-free internet radio, about 50
-  stations), switched with the joystick.
+- **Bluetooth for your USB audio device.** Listen to your phone's music
+  wirelessly through an amp with a USB input, for example.
+- **A '90s music player screen** that shows the track and a spectrum
+  analyzer.
+- **Lightweight.** Runs on a single Raspberry Pi Zero W.
+- **A case that looks like audio gear.** Print it on a 3D printer: screen
+  and buttons on the front, cables at the back.
+- **Internet radio.** About 50 SomaFM stations, switched with the buttons.
+  No phone needed.
 
 ## What you need
 

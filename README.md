@@ -2,7 +2,8 @@
 
 English | [日本語](README.ja.md)
 
-A Bluetooth receiver for USB audio devices, built on a Raspberry Pi Zero W.
+A Bluetooth receiver for USB audio devices, built with a
+Raspberry Pi Zero W + Waveshare LCD HAT.
 
 <!-- Photo of the device in use goes here. -->
 

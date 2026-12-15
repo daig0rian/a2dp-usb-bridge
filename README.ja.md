@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語
 
-Raspberry Pi Zero W で作る、USB オーディオ機器用の Bluetooth レシーバーです。
+Raspberry Pi Zero W + Waveshare LCD HAT で作る、USB オーディオ機器用の Bluetooth レシーバーです。
 
 <!-- 稼働中の実機の写真をここに入れる -->
 

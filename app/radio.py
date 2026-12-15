@@ -53,12 +53,12 @@ LIST_RETRY_DELAYS = (10, 30, 60, 300)   # seconds; then every 300 s
 SETTLE_SECS = 0.3   # wait before starting: skipping through stations
                     # does not connect to each one passed
 MPV_READY_SECS = 30  # longest wait for a new mpv to answer
-# mpv's control socket. /run/a2dp-usb-bridge is the service's
+# mpv's control socket. /run/pi-zero-tuner is the service's
 # RuntimeDirectory (root-only, 0700), not world-writable /tmp where
 # another local user could pre-create or swap the path.
 IPC_PATH = os.path.join(
-    os.environ.get("RUNTIME_DIRECTORY", "/run/a2dp-usb-bridge"), "mpv.sock")
-STATION_PATH = "/var/lib/a2dp-usb-bridge/station"   # id and name
+    os.environ.get("RUNTIME_DIRECTORY", "/run/pi-zero-tuner"), "mpv.sock")
+STATION_PATH = "/var/lib/pi-zero-tuner/station"   # id and name
 
 
 class Station:

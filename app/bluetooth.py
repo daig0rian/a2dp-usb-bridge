@@ -48,7 +48,7 @@ PLAYER_IFACE = "org.bluez.MediaPlayer1"
 TRANSPORT_IFACE = "org.bluez.MediaTransport1"
 PROPS_IFACE = "org.freedesktop.DBus.Properties"
 OM_IFACE = "org.freedesktop.DBus.ObjectManager"
-AGENT_PATH = "/a2dp_usb_bridge/agent"
+AGENT_PATH = "/pi_zero_tuner/agent"
 BLUEALSA = "org.bluealsa"
 BLUEALSA_PATH = "/org/bluealsa"
 BLUEALSA_PCM_IFACE = "org.bluealsa.PCM1"
@@ -61,7 +61,7 @@ CONFIRM_DELAY = 2
 RECONNECT_DELAY = 4
 RECONNECT_LIMIT = 3     # attempts in a row before giving up
 
-PHONE_PATH = "/var/lib/a2dp-usb-bridge/phone"   # BlueZ path, see _remember
+PHONE_PATH = "/var/lib/pi-zero-tuner/phone"   # BlueZ path, see _remember
 GOOD_CODECS = ("aptX-HD", "aptX")       # better than SBC, best first
 
 # Profiles a speaker needs. Pairing is auto-accepted (no UI), but any
@@ -128,7 +128,7 @@ if _DBUS:
 
 
 class Bluetooth:
-    def __init__(self, name="a2dp-usb-bridge"):
+    def __init__(self, name="pi-zero-tuner"):
         self.name = name
         self.title = ""
         self.artist = ""

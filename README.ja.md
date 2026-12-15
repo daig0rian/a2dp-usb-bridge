@@ -1,4 +1,4 @@
-# a2dp-usb-bridge
+# pi-zero-tuner
 
 [English](README.md) | 日本語
 
@@ -6,7 +6,7 @@ Raspberry Pi Zero W + Waveshare LCD HAT で作る、USB オーディオ機器用
 
 <!-- 稼働中の実機の写真をここに入れる -->
 
-SD カードにイメージを書き込み、テキストファイルに Wi-Fi の設定を書いて電源を入れれば使えます。あとはスマホの Bluetooth 設定で `a2dp-usb-bridge` を選ぶだけです。
+SD カードにイメージを書き込み、テキストファイルに Wi-Fi の設定を書いて電源を入れれば使えます。あとはスマホの Bluetooth 設定で `pi-zero-tuner` を選ぶだけです。
 
 ## 特徴
 
@@ -27,29 +27,29 @@ SD カードにイメージを書き込み、テキストファイルに Wi-Fi �
 
 ## 入れ方
 
-1. [Releases](https://github.com/daig0rian/a2dp-usb-bridge/releases/latest) から `*-a2dp-usb-bridge.img.xz` をダウンロードします。
+1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager などで microSD カードに書き込みます。Imager の「OS のカスタマイズ」で入れた設定は使われず、次の手順で書く設定ファイルを使います。
-3. カードの boot パーティションにある `a2dp-usb-bridge.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
+3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
 4. カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。
-5. スマホの Bluetooth 設定で `a2dp-usb-bridge` を選びます。PIN は不要です。
+5. スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。PIN は不要です。
 
 ### 設定ファイル
 
-boot パーティションの `a2dp-usb-bridge.conf` には、次の項目があります。
+boot パーティションの `pi-zero-tuner.conf` には、次の項目があります。
 
 | 項目 | 内容 |
 |---|---|
 | `wifi_ssid`, `wifi_psk` | Wi-Fi のネットワーク名とパスワード。初回起動時に反映 |
 | `password` | ログインユーザー `pi` のパスワード。設定すると、パスワードで SSH にログインできる |
 | `ssh_authorized_key` | `pi` の SSH 公開鍵。設定すると SSH が有効になる |
-| `hostname` | ホスト名（既定 `a2dp-usb-bridge`）。初回起動時に反映 |
-| `bt_name` | スマホに表示される名前（既定 `a2dp-usb-bridge`） |
+| `hostname` | ホスト名（既定 `pi-zero-tuner`）。初回起動時に反映 |
+| `bt_name` | スマホに表示される名前（既定 `pi-zero-tuner`） |
 | `volume` | 起動時の音量、0〜100（既定 `80`） |
 | `alsa_device` | ラジオの出力先の ALSA デバイス（既定 `default`） |
 
 - `wifi_psk` と `password` は、SD カードに平文で残さないため、反映したあと設定ファイルから自動で削除されます。Wi-Fi のパスワードは root だけが読める場所に保存されます。
 - SSH は `password` か `ssh_authorized_key` を設定するまで無効です。鍵だけを設定したときは鍵でのログインだけを受け付けるので、初期パスワード `raspberry` では SSH にログインできません。
-- Wi-Fi を変えるときは、`wifi_ssid` と `wifi_psk` を書き直して再起動します。パスワードのない Wi-Fi のときは、`wifi_ssid` を書き直し、実機の `/var/lib/a2dp-usb-bridge/firstboot-done` を削除してから再起動します。
+- Wi-Fi を変えるときは、`wifi_ssid` と `wifi_psk` を書き直して再起動します。パスワードのない Wi-Fi のときは、`wifi_ssid` を書き直し、実機の `/var/lib/pi-zero-tuner/firstboot-done` を削除してから再起動します。
 - Windows のメモ帳で保存したファイル（改行が CRLF）でも読み込めます。
 
 ## 使い方
@@ -143,7 +143,7 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 | `app/bluetooth.py` | ペアリングエージェント、AVRCP（曲名の取得と再生の操作） |
 | `app/radio.py` | 局リスト（SomaFM から取得）、mpv の制御 |
 | `alsa/pcm_a2dptap.c` | 再生中の音を表示用に写し取る ALSA プラグイン（音はそのまま通す） |
-| `image/stage-a2dp/00-install/files/install.sh` | インストールの手順。イメージ作成と `deploy.sh` の両方が使う |
+| `image/stage-tuner/00-install/files/install.sh` | インストールの手順。イメージ作成と `deploy.sh` の両方が使う |
 | `case/` | ケース |
 
 - 音声経路に PulseAudio や PipeWire を挟まず ALSA に直接つないでいるため、Zero W でも軽く動作します。オンボードの音声は無効にしてあり、USB オーディオ機器が ALSA のカード0になります。
@@ -155,19 +155,19 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 `deploy.sh` は、手元の作業ツリーをコミット前の変更も含めて SSH で実機に送り、変わったファイルだけを入れ替えてから関係するサービスを再起動します。イメージを作り直す必要はありません。先に SSH を有効にしておきます（[設定ファイル](#設定ファイル)を参照）。
 
 ```sh
-./deploy.sh                    # 送り先は pi@a2dp-usb-bridge.local
+./deploy.sh                    # 送り先は pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # 送り先を指定する場合
 ```
 
-実行すると再生が停止します。ブート設定（`config-a2dp.txt` など）を変えたときは、そのあと本体を再起動すると反映されます。Windows では Git Bash で実行します。
+実行すると再生が停止します。ブート設定（`config-tuner.txt` など）を変えたときは、そのあと本体を再起動すると反映されます。Windows では Git Bash で実行します。
 
 実行のたびに `pi` のパスワードを聞かれます。省くには実機で一度だけ次を実行します。`pi` でログインできる人は誰でも管理者の操作ができるようになるので、開発に使う機器だけにしてください。
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
 ```
 
-元に戻すときは `sudo rm /etc/sudoers.d/a2dp-dev` を実行します。
+元に戻すときは `sudo rm /etc/sudoers.d/tuner-dev` を実行します。
 
 ### イメージを作る
 
@@ -175,7 +175,7 @@ echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
 
 `v*` タグを push すると、GitHub Actions（`.github/workflows/build-image.yml`）が pi-gen（32bit 版の `master` ブランチ）と Docker でイメージを作り、Release に `.img.xz` を添付します。
 
-手元で作るときもワークフローと同じ手順です。pi-gen を clone して `image/config` と `image/stage-a2dp` を置き、`app/`・`alsa/`・`systemd/` をステージにコピーしてから `./build-docker.sh` を実行します。
+手元で作るときもワークフローと同じ手順です。pi-gen を clone して `image/config` と `image/stage-tuner` を置き、`app/`・`alsa/`・`systemd/` をステージにコピーしてから `./build-docker.sh` を実行します。
 
 ## ライセンス
 

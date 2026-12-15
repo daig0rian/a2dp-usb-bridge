@@ -1,6 +1,6 @@
 """Configuration read from the boot partition.
 
-The user edits /boot/firmware/a2dp-usb-bridge.conf (plain INI) on any PC
+The user edits /boot/firmware/pi-zero-tuner.conf (plain INI) on any PC
 after writing the SD image. Everything has a sane default so the device
 also works with an untouched config file.
 """
@@ -14,15 +14,15 @@ log = logging.getLogger(__name__)
 # Bookworm/Trixie mount the boot partition at /boot/firmware; older
 # images used /boot. Check both.
 _CANDIDATES = (
-    "/boot/firmware/a2dp-usb-bridge.conf",
-    "/boot/a2dp-usb-bridge.conf",
+    "/boot/firmware/pi-zero-tuner.conf",
+    "/boot/pi-zero-tuner.conf",
 )
 
 DEFAULTS = {
     "wifi_ssid": "",
     "wifi_psk": "",
-    "hostname": "a2dp-usb-bridge",
-    "bt_name": "a2dp-usb-bridge",
+    "hostname": "pi-zero-tuner",
+    "bt_name": "pi-zero-tuner",
     "volume": "80",          # percent, at start-up
     "alsa_device": "default",  # mpv --audio-device=alsa/<this>
 }
@@ -42,7 +42,7 @@ def load(path=None):
             with open(p, encoding="utf-8") as fh:
                 text = fh.read()
             if "[" not in text:
-                text = "[a2dp]\n" + text
+                text = "[tuner]\n" + text
             parser.read_string(text)
             section = parser.sections()[0] if parser.sections() else None
             if section:

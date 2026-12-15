@@ -1,4 +1,4 @@
-# a2dp-usb-bridge
+# pi-zero-tuner
 
 ## 変更を実機で試す
 
@@ -9,7 +9,7 @@
 イメージを作るのは、リリースするときと、イメージでしか確かめられない
 変更（初回起動、`01-run.sh`）のときだけ。
 
-インストールの手順は `image/stage-a2dp/00-install/files/install.sh` に
+インストールの手順は `image/stage-tuner/00-install/files/install.sh` に
 だけ書く。イメージ作成と `deploy.sh` が同じものを使う。
 
 ## イメージのビルドと受け取り

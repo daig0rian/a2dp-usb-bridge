@@ -1,4 +1,4 @@
-"""a2dp-usb-bridge main: mode manager + HAT button UI.
+"""pi-zero-tuner main: mode manager + HAT button UI.
 
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
@@ -28,7 +28,7 @@ from lcd import LCD
 from radio import RadioPlayer
 from ui import UI, View
 
-log = logging.getLogger("a2dp-usb-bridge")
+log = logging.getLogger("pi-zero-tuner")
 
 # WaveShare 1.3inch LCD HAT, all active-low with pull-ups.
 PINS = {
@@ -317,7 +317,7 @@ def main():
         level=logging.INFO,
         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = config_mod.load()
-    log.info("starting a2dp-usb-bridge: %s",
+    log.info("starting pi-zero-tuner: %s",
              {k: ("***" if k == "wifi_psk" and v else v)
               for k, v in cfg.items()})
     app = App(cfg)

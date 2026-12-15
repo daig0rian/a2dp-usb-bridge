@@ -1,4 +1,4 @@
-# a2dp-usb-bridge
+# pi-zero-tuner
 
 English | [日本語](README.ja.md)
 
@@ -8,7 +8,7 @@ Raspberry Pi Zero W + Waveshare LCD HAT.
 <!-- Photo of the device in use goes here. -->
 
 Write the image to an SD card, put your Wi-Fi details in a text file on it,
-and power on. Then choose `a2dp-usb-bridge` in your phone's Bluetooth settings,
+and power on. Then choose `pi-zero-tuner` in your phone's Bluetooth settings,
 and that's it.
 
 ## Features
@@ -35,29 +35,29 @@ and that's it.
 
 ## Set it up
 
-1. Download `*-a2dp-usb-bridge.img.xz` from
-   [Releases](https://github.com/daig0rian/a2dp-usb-bridge/releases/latest).
+1. Download `*-pi-zero-tuner.img.xz` from
+   [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest).
 2. Write it to the microSD card with Raspberry Pi Imager or a similar tool.
    Imager's OS customisation is not used; the next step takes its place.
-3. On the card's boot partition, open `a2dp-usb-bridge.conf` and fill in
+3. On the card's boot partition, open `pi-zero-tuner.conf` and fill in
    `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
 4. Put the card in the Pi and power it on. The first boot sets up the Wi-Fi
    and the host name.
-5. On your phone, choose `a2dp-usb-bridge` in the Bluetooth settings. No PIN
+5. On your phone, choose `pi-zero-tuner` in the Bluetooth settings. No PIN
    is needed.
 
 ### Settings
 
-`a2dp-usb-bridge.conf` on the boot partition has these keys:
+`pi-zero-tuner.conf` on the boot partition has these keys:
 
 | Key | Sets |
 |---|---|
 | `wifi_ssid`, `wifi_psk` | The Wi-Fi network and its password. Applied on the first boot |
 | `password` | The password of the login user `pi`. Also turns on SSH with password login |
 | `ssh_authorized_key` | An SSH public key for `pi`. Also turns on SSH |
-| `hostname` | The host name (default `a2dp-usb-bridge`). Applied on the first boot |
-| `bt_name` | The name your phone sees (default `a2dp-usb-bridge`) |
+| `hostname` | The host name (default `pi-zero-tuner`). Applied on the first boot |
+| `bt_name` | The name your phone sees (default `pi-zero-tuner`) |
 | `volume` | The volume at start-up, 0–100 (default `80`) |
 | `alsa_device` | The ALSA device the radio plays to (default `default`) |
 
@@ -69,7 +69,7 @@ and that's it.
   `raspberry` can't be used over SSH.
 - To change the Wi-Fi network, write `wifi_ssid` and `wifi_psk` again and
   restart. For a network without a password, write `wifi_ssid`, delete
-  `/var/lib/a2dp-usb-bridge/firstboot-done` on the device, and restart.
+  `/var/lib/pi-zero-tuner/firstboot-done` on the device, and restart.
 - Line endings from Windows Notepad (CRLF) are fine.
 
 ## Use it
@@ -209,7 +209,7 @@ Internet radio
 | `app/bluetooth.py` | Pairing agent; AVRCP for track info and playback control |
 | `app/radio.py` | Station list from SomaFM; controls mpv |
 | `alsa/pcm_a2dptap.c` | ALSA plugin that copies the playing sound for the screen and passes it on unchanged |
-| `image/stage-a2dp/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
+| `image/stage-tuner/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
 | `case/` | The case |
 
 - Sound goes straight to ALSA, without PulseAudio or PipeWire, which keeps
@@ -230,22 +230,22 @@ affected services, so there is no need to rebuild the image. Turn on SSH
 first (see [Settings](#settings)).
 
 ```sh
-./deploy.sh                    # to pi@a2dp-usb-bridge.local
+./deploy.sh                    # to pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # to another address
 ```
 
 Playback stops when it runs. After a change to the boot configuration (such
-as `config-a2dp.txt`), restart the device. On Windows, run it in Git Bash.
+as `config-tuner.txt`), restart the device. On Windows, run it in Git Bash.
 
 It asks for `pi`'s password each time. To skip that, run the following once
 on the device. Anyone who can log in as `pi` then has full admin rights, so
 do this only on a device used for development.
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
 ```
 
-To undo it, run `sudo rm /etc/sudoers.d/a2dp-dev`.
+To undo it, run `sudo rm /etc/sudoers.d/tuner-dev`.
 
 ### Build the image
 
@@ -257,7 +257,7 @@ builds the image with pi-gen (`master` branch, 32-bit) in Docker and
 attaches the `.img.xz` to the release.
 
 To build locally, follow the steps in the workflow: put `image/config` and
-`image/stage-a2dp` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`
+`image/stage-tuner` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`
 into the stage, and run `./build-docker.sh`.
 
 ## License

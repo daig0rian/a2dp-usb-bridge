@@ -1,11 +1,11 @@
-# pi-gen config for a2dp-usb-bridge (32-bit, Pi Zero W)
+# pi-gen config for pi-zero-tuner (32-bit, Pi Zero W)
 # Copied to pi-gen/config by the GitHub Actions workflow.
-IMG_NAME=a2dp-usb-bridge
+IMG_NAME=pi-zero-tuner
 RELEASE=trixie
 DEPLOY_COMPRESSION=xz
 COMPRESSION_LEVEL=6
 LOCALE_DEFAULT=ja_JP.UTF-8
-TARGET_HOSTNAME=a2dp-usb-bridge
+TARGET_HOSTNAME=pi-zero-tuner
 KEYBOARD_KEYMAP=jp
 KEYBOARD_LAYOUT="Japanese"
 TIMEZONE_DEFAULT=Asia/Tokyo
@@ -13,9 +13,9 @@ FIRST_USER_NAME=pi
 FIRST_USER_PASS=raspberry
 # Headless: don't force the rename-user wizard on first boot.
 DISABLE_FIRST_BOOT_USER_RENAME=1
-# SSH starts disabled; a2dp-firstboot.sh enables it once a password
+# SSH starts disabled; pi-zero-tuner-firstboot.sh enables it once a password
 # or public key is set from the boot-partition config.
 ENABLE_SSH=0
 # Lite base (stage2) + our stage. No desktop.
-STAGE_LIST="stage0 stage1 stage2 stage-a2dp"
+STAGE_LIST="stage0 stage1 stage2 stage-tuner"
 # Keep the image small; first boot expands the rootfs.

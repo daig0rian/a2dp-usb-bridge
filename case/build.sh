@@ -1,12 +1,12 @@
 #!/bin/bash
-# Export the printable STLs and preview images from a2dp_case.scad.
+# Export the printable STLs and preview images from tuner_case.scad.
 #   ./build.sh            STL + PNG
 #   ./build.sh stl        STL only
 # Needs OpenSCAD (2021.01 or later); PNG export without a display needs xvfb-run.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-SCAD=a2dp_case.scad
+SCAD=tuner_case.scad
 mkdir -p stl images
 
 # Interference check: the printed parts must not overlap the board models

@@ -1,10 +1,10 @@
 """The 240x240 LCD of the WaveShare HAT, through the kernel's framebuffer.
 
-The kernel drives the panel (see config-a2dp.txt), so its console is on the
+The kernel drives the panel (see config-tuner.txt), so its console is on the
 LCD while the system starts and shuts down. The app takes the screen over by
 switching the console to graphics mode, in which the kernel draws no text.
 systemd switches it back when the app ends, even by a crash (TTYReset= in
-a2dp-usb-bridge.service), and the kernel then redraws the console.
+pi-zero-tuner.service), and the kernel then redraws the console.
 
 Only moves pixels; what to draw is decided in ui.py. The framebuffer is
 mapped into memory because the kernel then sends only the lines that were

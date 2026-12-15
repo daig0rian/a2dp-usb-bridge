@@ -1,306 +1,276 @@
 # a2dp-usb-bridge
 
-Raspberry Pi Zero W を、**Bluetooth A2DPシンク → USBオーディオ出力**の
-ブリッジにするプロジェクト（おまけでネットラジオも聴ける）。
-SDカードイメージを書いて電源を入れればそのまま使える。
+English | [日本語](README.ja.md)
 
-想定する出力先は、USB入力（CM108、16bit/48kHz）を持つアンプなど、
-USBオーディオデバイス全般。
+Turns a Raspberry Pi Zero W into a Bluetooth receiver that plays your
+phone's music through a USB audio device, such as an amp with a USB input.
+A small screen shows the track and a spectrum analyzer, and it can play
+internet radio too.
 
-## 特徴
+<!-- Photo of the device in use goes here. -->
 
-### 書いて挿すだけで使える
-SDカードにイメージを書き、設定ファイルにWi-Fiを書いて電源を入れれば使えます。
-パソコンからの設定作業はいりません。スマホからは Bluetooth で
-`a2dp-usb-bridge` を選ぶだけでつながります。
+Write the image to an SD card, put your Wi-Fi details in a text file on it,
+and power on. Then choose `a2dp-usb-bridge` in your phone's Bluetooth settings,
+and that's it.
 
-### 小さな Pi Zero W 1台で動く
-Bluetoothの受信、ネットラジオ、画面表示を、すべて Zero W だけで動かします。
-余計なソフトを挟まない軽い作りにして、いつも画面より音の処理を優先させて
-いるので、非力な Zero W でも音が途切れにくくなっています。
+## What it does
 
-### 音とぴったり合って動くスペアナ
-画面のバーは、スピーカーから今まさに出ている音に合わせて動きます。
-一般的なやり方だと表示が音より少し先に動いてしまいますが、
-このプロジェクトではそのずれを補正しています。
+- **Bluetooth receiver.** Supports aptX HD, aptX and SBC. Shows the track
+  on the screen, and the buttons control playback on the phone. At
+  power-on, it connects to the phone used last.
+- **A '90s music player screen.** Its spectrum analyzer is corrected to move
+  with what you hear, not slightly ahead of it.
+- **Keeps the music going.** A problem in the screen doesn't stop the sound.
+  If Bluetooth drops, it reconnects and the track resumes where it was; a
+  radio stream reconnects through another server. A USB audio device
+  plugged in later is picked up.
+- **One Pi Zero W does it all.** Sound goes straight to ALSA, with no
+  PulseAudio or PipeWire in between, and comes before the screen, so it
+  rarely breaks up even on a Zero W.
+- **Safe by default.** SSH is off. Passwords are removed from the SD card
+  once applied, and Bluetooth accepts audio connections only.
+- **A case you can print,** with the screen and buttons on the front and the
+  cables at the back.
+- **Internet radio.** All SomaFM channels (ad-free internet radio, about 50
+  stations), switched with the joystick.
 
-### 音を止めない作り
-画面の処理に問題が起きても音は止まりません。Bluetoothのつながり方が変わって
-音が止まったときは自動でつなぎ直し、曲の続きから鳴らします。ラジオが
-切れたときも、別の配信サーバーで自動でつなぎ直します。USB DACを後から
-挿しても認識します。
-
-### 電源の入り切りが見える
-ボタンの長押しで安全に電源を切れます。起動しているときと電源を切っている
-ときは、どこまで進んだかが画面に流れます。
-
-### 安全面への配慮
-SSHは初期状態で無効です。Wi-Fiやログインのパスワードは、設定に反映したあと
-SDカードから自動で消えます。Bluetoothは音楽の再生と操作だけを受け付けます。
-
-### ケースも自分で作れる
-3Dプリント用のケースの設計データ一式が入っています（→ [ケース](#ケース)）。
-寸法は数値を変えるだけで調整できます。
-
-### 世界のネットラジオが聴ける
-SomaFM（広告なしのネットラジオ）の全チャンネル、50局ほどをボタンひとつで
-切り替えて聴けます。新しい局が増えても自動で並びます（→ [収録局](#収録局)）。
-
-詳しい仕組みは[仕組み](#仕組み)、できないことは[既知の制限](#既知の制限)を
-見てください。
-
-## ハードウェア
+## What you need
 
 - Raspberry Pi Zero W
-- WaveShare 1.3inch 240×240 IPS LCD HAT（ST7789V、SPI、ジョイスティック＋キー3個）
-- USBオーディオデバイス（micro USB OTGケーブルで接続。Pi Zero Wの
-  データ用micro USBポート側に挿すこと。電源用ポートではない）
-- ケース（任意）: 3Dプリント用の専用ケースがある（→ [ケース](#ケース)）
+- Waveshare 1.3inch LCD HAT (240×240, a joystick and three keys)
+- A USB audio device, such as an amp with a USB input. It was made for one
+  with a CM108 (16-bit, 48 kHz).
+- A micro USB OTG cable for it. It goes in the Pi's USB port, not PWR IN.
+- A microSD card and a micro USB power supply
+- Optional: the case (see [Case](#case))
 
-ピン割り当て（HAT標準）:
+## Set it up
 
-| 機能 | GPIO |
+1. Download `*-a2dp-usb-bridge.img.xz` from
+   [Releases](https://github.com/daig0rian/a2dp-usb-bridge/releases/latest).
+2. Write it to the microSD card with Raspberry Pi Imager or a similar tool.
+   Imager's OS customisation is not used; the next step takes its place.
+3. On the card's boot partition, open `a2dp-usb-bridge.conf` and fill in
+   `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
+   To use SSH, also fill in `password` or `ssh_authorized_key`.
+4. Put the card in the Pi and power it on. The first boot sets up the Wi-Fi
+   and the host name.
+5. On your phone, choose `a2dp-usb-bridge` in the Bluetooth settings. No PIN
+   is needed.
+
+### Settings
+
+`a2dp-usb-bridge.conf` on the boot partition has these keys:
+
+| Key | Sets |
 |---|---|
-| LCD SCLK / MOSI / CS | 11 / 10 / 8 |
-| LCD DC / RST / BL | 25 / 27 / 24 |
-| ジョイスティック 上/下/左/右/押 | 6 / 19 / 5 / 26 / 13 |
-| KEY1 / KEY2 / KEY3 | 21 / 20 / 16 |
+| `wifi_ssid`, `wifi_psk` | The Wi-Fi network and its password. Applied on the first boot |
+| `password` | The password of the login user `pi`. Also turns on SSH with password login |
+| `ssh_authorized_key` | An SSH public key for `pi`. Also turns on SSH |
+| `hostname` | The host name (default `a2dp-usb-bridge`). Applied on the first boot |
+| `bt_name` | The name your phone sees (default `a2dp-usb-bridge`) |
+| `volume` | The volume at start-up, 0–100 (default `80`) |
+| `alsa_device` | The ALSA device the radio plays to (default `default`) |
 
-## ケース
+- `wifi_psk` and `password` are removed from the file once applied, so they
+  don't stay on the SD card as plain text. The Wi-Fi password is kept where
+  only root can read it.
+- SSH stays off until `password` or `ssh_authorized_key` is set. With only a
+  key, SSH accepts the key and no passwords, so the default password
+  `raspberry` can't be used over SSH.
+- To change the Wi-Fi network, write `wifi_ssid` and `wifi_psk` again and
+  restart. For a network without a password, write `wifi_ssid`, delete
+  `/var/lib/a2dp-usb-bridge/firstboot-done` on the device, and restart.
+- Line endings from Windows Notepad (CRLF) are fine.
 
-![ケースの組み立て図](case/images/assembly.png)
+## Use it
 
-Pi Zero W と LCD HAT をまとめて収める3Dプリント用のケースを `case/` に
-置いてある（OpenSCAD で設計。寸法はパラメータで変えられる）。
+### Buttons
 
-- オーディオ機器のように、正面に液晶とボタン、背面にケーブルが来る形
-  （幅 70 × 奥行き 47.6 × 高さ 39.5 mm）。Pi Zero に 2×20 のオスＬ型
-  ピンヘッダ（秋月電子 PH-2x20RG）を付けて HAT を直角に挿し、HAT を前面に立て、Pi をその後ろに
-  寝かせる。HAT の向きは重ねて挿したときと同じなので、表示もボタンも
-  そのまま使える。
-- トレイ（底と背面）とカバー（前面・天面・左右）の2分割。HAT は前面
-  パネルの裏の柱に内側から小ねじ4本で留めるので、ボタンを押す力は
-  前面パネルが受ける。Pi はトレイに小ねじ4本で留め、トレイごと後ろから
-  差し込むと Pi が HAT に挿さる。トレイは背面から皿ねじ4本で留める
-  （ねじはどれも 2 mm × 8 mm の木ねじ）。底には市販のゴム足を貼る。
-- 前面に液晶窓、ジョイスティックとキー3個のボタン。背面に micro USB
-  2つ（USB DAC 用と電源用）、右側面に microSD のスロット。mini-HDMI は
-  閉じてある（パラメータで開けられる）。
-- 印刷するのはトレイ、カバー、キー×3、ジョイスティックキャップ、
-  ねじのスペーサー×8（ほかに位置確認用のフィットテスト板と、
-  はめ合いやねじの下穴を合わせるためのテスト片）。STL は `case/stl/` に印刷する向きで置いてあり、サポートは不要。
-- Prusa MINI（Input Shaper、0.4 mm ノズル、0.20mm SPEED）で PLA なら
-  1台分で約2時間5分・約35 g。室内なら PLA、車内など暑くなる場所なら PETG。
-- Ｌ型ヘッダで HAT がどこに来るかは、ヘッダの図面と推定値からの計算。
-  ヘッダを付けて HAT を挿したら
-  ノギスで2か所測って値を合わせ、まずフィットテスト板（15分）で位置を
-  確かめること。
+| Key | Action |
+|---|---|
+| KEY1 | Bluetooth mode. Connects the phone used last, if none is connected |
+| KEY2 | Radio mode |
+| KEY3 | Stop |
+| KEY3, held for 3 seconds | Power off |
 
-印刷設定、組み立て手順、合わないときの調整、寸法の出典は
-[case/README.md](case/README.md) にまとめてある。
-
-## イメージの書き方
-
-1. GitHub Releases（またはActionsのArtifacts）から
-   `*-a2dp-usb-bridge.img.xz` をダウンロードする。
-2. Raspberry Pi Imager 等でSDカードに書く。Imager の「カスタマイズ」で
-   入れた設定は使われない（設定は次の手順のファイルで行う）。
-3. 書いたSDカードのbootパーティションにある
-   `a2dp-usb-bridge.conf` を編集し、Wi-FiのSSIDとパスワードを入れる。
-   SSHを使うなら `password`（または `ssh_authorized_key`）も入れる。
-4. Pi Zero Wに挿して電源ON。初回起動でWi-Fiとホスト名が設定される。
-
-### SSH
-
-SSHは**初期状態では無効**。設定ファイルで次のどちらかを設定すると、
-その起動から有効になる。
-
-- `password` … ユーザー `pi` のパスワードを変更し、SSHでのパスワード
-  ログインを許可する。
-- `ssh_authorized_key` … 公開鍵を登録する。パスワードを変えていない
-  場合は鍵でのログインだけを許可する（初期パスワード `raspberry` では
-  SSHに入れない）。
-
-どちらも設定しなければSSHは無効のまま（本体はSSHなしでも使える）。
-
-### 設定ファイル（bootパーティションの a2dp-usb-bridge.conf）
-
-```ini
-[a2dp]
-wifi_ssid = your-ssid
-wifi_psk = your-password
-password = login-password
-ssh_authorized_key = ssh-ed25519 AAAA... you@pc
-hostname = a2dp-usb-bridge
-bt_name = a2dp-usb-bridge
-volume = 80
-alsa_device = default
-```
-
-- `wifi_ssid` / `wifi_psk` / `hostname` は初回起動時に反映される。
-  Wi-Fiを変えたいときは `wifi_ssid` と `wifi_psk` を書き直して再起動すれば
-  再設定される（パスワードなしのWi-Fiの場合は
-  `/var/lib/a2dp-usb-bridge/firstboot-done` を消して再起動）。
-- `password` / `ssh_authorized_key` は起動のたびに確認して反映する。
-- **`wifi_psk` と `password` は、反映したあと設定ファイルから自動で消える**
-  （SDカードに平文で残さないため）。Wi-Fiのパスワードは
-  NetworkManager が root だけが読める場所に保存している。
-- Windowsのメモ帳で編集した改行（CRLF）でも読める。
-
-## 操作
-
-| 操作 | Bluetoothモード | ラジオモード |
+| Joystick | Bluetooth mode | Radio mode |
 |---|---|---|
-| KEY1 | 前回のスマホにつなぐ（つながっていないとき） | Bluetoothモードへ（前回のスマホにつなぐ） |
-| KEY2 | ラジオモードへ（スマホは一時停止して切断） | 〃 |
-| KEY3 | 停止（スマホは一時停止して切断） | 停止 |
-| KEY3を3秒長押し | 電源を切る | 〃 |
-| ジョイスティック上下 | 音量（長押しで連続） | 音量（長押しで連続） |
-| ジョイスティック左右 | 前/次の曲（AVRCP） | 前/次の局 |
-| ジョイスティック押 | 再生/一時停止（AVRCP） | 一時停止/再開 |
+| Up / down | Volume (hold to repeat) | Volume (hold to repeat) |
+| Left / right | Previous / next track | Previous / next station |
+| Press | Play / pause | Pause / resume |
 
-電源を切るときは、KEY3を長押しする。画面が消えたら、数秒待って電源を抜く。
-もう一度使うときは電源を挿し直す。ラジオは、電源を切ったときに選んでいた局から
-始まる（長押しせずに電源を抜いたときは、その前に覚えた局から）。
+To power off, hold KEY3. When the screen goes dark, wait a few seconds and
+unplug the power. To turn it on again, plug the power back in. While it
+starts up and shuts down, the screen shows the Linux console, so you can see
+how far along it is.
 
-BluetoothはPINなしでペアリングできる（NoInputNoOutput、自動承認）。
-スマホから `a2dp-usb-bridge` を選ぶだけ。2回目からは、電源を入れると
-前回のスマホに自動でつながる。スマホが近くになくてつながらなかったときは、
-KEY1を押すか、スマホからつなぐ。
+### Bluetooth
 
-スマホとつながるのはBluetoothモードのときだけ。ラジオや停止に切り替えると
-接続を切るので、スマホの音はスマホから出るようになる。KEY1で戻ると、
-またつなぐ。ラジオや停止のときにスマホからつなぐと、Bluetoothモードに
-切り替わる。
+The phone is connected only in Bluetooth mode. Switching to the radio or
+Stop pauses the phone and disconnects it, so its sound comes out of the
+phone again; KEY1 connects it again. Connecting from the phone while on the
+radio or Stop switches to Bluetooth mode.
 
-受け付けるのは音声関係の
-サービス（A2DP / AVRCP）だけで、それ以外の接続要求は拒否する。
-近くにいれば誰でもペアリングして音を流せる点は、一般的なBluetooth
-スピーカーと同じ。曲名・アーティスト名は
-AVRCPで取得してLCDに表示する。
+From the second time on, the bridge connects to the phone used last when it
+is powered on. If the phone wasn't nearby, press KEY1 or connect from the
+phone.
 
-モードは排他（同時再生はしない）。Pi Zero WはWi-FiとBluetoothで
-アンテナを共有しており、USB DACの取り合いも避けるため。
+Only audio (A2DP and AVRCP) is accepted; other connection requests are
+refused. As with any Bluetooth speaker, anyone nearby can pair and play.
 
-### 画面
+The Zero W shares one antenna between Wi-Fi and Bluetooth, and both would
+need the USB audio device, so Bluetooth and the radio never play at the
+same time.
 
-90年代の音楽プレーヤー風の画面に、再生中の音のスペクトラムアナライザーを
-表示する。
+### Radio
 
-- 上段: 再生状態と経過時間。右側はラジオならビットレートとサンプリング
-  周波数、Bluetoothなら接続中の機器名。接続中・再接続待ちなどの状態も
-  ここに出る。
-- 中段: スペクトラムアナライザー。音量設定に関係なく、音に合わせて動く。
-- 下段: 局名、または「アーティスト - 曲名」。長いときは横に流れる。
-  音量を変えた直後は音量を表示する。
-- いちばん下: 音量、いまのモード（BT / RADIO）、操作ボタン。
-  ジョイスティックやKEY3を押すと、対応するボタンが画面でも押される。
+All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
+San Francisco (51 in December 2026). The list is fetched from SomaFM at
+start-up, so new and seasonal channels appear by themselves; if it can't be
+fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
+a stream that drops is reconnected through the next server.
 
-起動中と電源を切っている間は、代わりにLinuxのコンソールを表示する。
+The radio starts with the station that was selected when the device was
+last powered off with KEY3.
 
-## 収録局
+### Screen
 
-[SomaFM](https://somafm.com/)（サンフランシスコの広告なしのネットラジオ）の
-全チャンネル（2026年12月時点で51局）。起動時に SomaFM から最新の
-チャンネル一覧を取ってくるので、新しい局や季節限定の局も自動で並ぶ。
-一覧が取れないときは `app/radio.py` の `STATIONS` にある一覧を使う。
+- Top: play state and time. On the right, the bitrate and sample rate for
+  the radio, or the phone's name for Bluetooth. States such as connecting
+  and waiting to reconnect show here too.
+- Middle: the spectrum analyzer. It follows the sound whatever the volume.
+- Lower: the station, or "artist - title", scrolling when long. Right after
+  a volume change, the volume.
+- Bottom: the volume, the mode (BT / RADIO) and the buttons, which press on
+  screen as you press the joystick or KEY3.
 
-音は 128kbps の MP3。つながらないときは、次の配信サーバーに切り替えて
-つなぎ直す。
+## Case
 
-## 仕組み
+![The case, assembled](case/images/assembly.png)
+
+A 3D-printable case for the Pi Zero W and the LCD HAT is in [`case/`](case/).
+It is designed in OpenSCAD, and its dimensions are parameters.
+
+- Shaped like audio gear: screen and buttons on the front, cables at the
+  back. 70 × 47.6 × 39.5 mm (W × D × H).
+- A right-angle 2×20 pin header (Akizuki Denshi PH-2x20RG) on the Pi lets
+  the HAT stand up as the front panel, with the Pi lying behind it. The HAT
+  faces the same way as when stacked, so the screen and buttons work as
+  usual.
+- Printed parts: tray, cover, three keys, a joystick cap and eight spacers,
+  with no supports. About 2 h 5 min and 35 g of PLA on a Prusa MINI with
+  input shaper. Use PETG for hot places such as a car.
+- Also needed: 2 mm × 8 mm self-tapping screws (8 pan head, 4 flat head)
+  and four stick-on rubber feet.
+- Where the HAT ends up on the header is calculated from drawings and
+  estimates. After fitting the header and the HAT, measure two values with
+  calipers, and print the fit test plate before the case.
+
+Print settings, assembly and adjustments are in
+[case/README.md](case/README.md) (in Japanese).
+
+## Limitations
+
+- Bluetooth codecs are aptX HD, aptX and SBC. The phone chooses: Android
+  phones with aptX usually use aptX HD, and iPhones and others without aptX
+  use SBC. When the bridge connects, it uses aptX HD or aptX if the phone
+  has them. On Android, "Bluetooth audio codec" in the developer options
+  shows the codec in use.
+  - No AAC: Debian's BlueALSA is built without the fdk-aac library. AAC
+    would need BlueALSA built from source.
+  - No LDAC, LHDC or aptX Adaptive: there is no decoder for them.
+  - aptX HD's 24 bits are reduced to 16, since the USB audio device is
+    16-bit/48 kHz.
+  - If aptX HD breaks up, the Zero W's Bluetooth (4.1, sharing its antenna
+    with Wi-Fi) may not have the bandwidth. Try aptX from the Android
+    developer options.
+  - Switching codecs while connected can stop the sound for about 20
+    seconds. It reconnects, and the track resumes where it was.
+- Output is fixed at 48 kHz, to suit the CM108. 44.1 kHz sources are
+  resampled.
+- Volume changed on the USB device, such as with a headset's remote, isn't
+  shown on the screen. The next volume change from the joystick returns to
+  the volume on screen.
+- The screen font is GNU Unifont, which has no emoji.
+- With `alsa_device` other than `default`, the spectrum analyzer doesn't
+  move for the radio (the sound still plays).
+- The image is set up for Japan: Wi-Fi country JP, Japanese locale and time
+  zone. Status messages on the screen are in Japanese.
+
+## Development
+
+### How it works
 
 ```
-スマホ
+Phone
   └─A2DP──► BlueZ ──► BlueALSA ──► bluealsa-aplay ──┐
-                                                    ├──► ALSA ──► USB DAC ──► アンプ
+                                                    ├──► ALSA ──► USB DAC ──► amp
   ┌──► mpv (48kHz) ─────────────────────────────────┘     │
-  │                                                       └──► スペクトラムアナライザー
-ネットラジオ
-
-app/main.py … モード管理・ボタン
-app/ui.py … 画面の描画
-app/spectrum.py … スペクトラムアナライザーの計算
-app/lcd.py … LCDへの表示（カーネルのフレームバッファを使う）
-alsa/pcm_a2dptap.c … 再生中の音を表示用に控えるALSAプラグイン（音はそのまま通す）
-app/bluetooth.py … ペアリングエージェント、AVRCP（曲名取得・再生制御）
-app/radio.py … 局リスト（SomaFMから取得）、mpv制御
+  │                                                       └──► spectrum analyzer
+Internet radio
 ```
 
-音声経路にPulseAudio/PipeWireは挟まない（ALSA直結）のでZero Wでも軽い。
-オンボード音声は無効化してあり、USB DACがALSAのカード0になる。
+| Path | What it does |
+|---|---|
+| `app/main.py` | Modes and buttons (GPIO pins in `PINS`) |
+| `app/ui.py` | Draws the screen |
+| `app/spectrum.py` | Computes the spectrum analyzer |
+| `app/lcd.py` | Puts the screen on the LCD through the kernel framebuffer |
+| `app/bluetooth.py` | Pairing agent; AVRCP for track info and playback control |
+| `app/radio.py` | Station list from SomaFM; controls mpv |
+| `alsa/pcm_a2dptap.c` | ALSA plugin that copies the playing sound for the screen and passes it on unchanged |
+| `image/stage-a2dp/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
+| `case/` | The case |
 
-LCDはカーネルのドライバ（fbtft）が動かす。Linuxのコンソールの表示先も
-LCDにしてあり（HDMIには出ない）、アプリは動いている間だけ画面を借りる。
+- Sound goes straight to ALSA, without PulseAudio or PipeWire, which keeps
+  the Zero W light. Onboard audio is disabled, so the USB audio device is
+  ALSA card 0.
+- The LCD is driven by the kernel's fbtft driver. The Linux console is shown
+  on it too (not on HDMI), and the app uses the screen while it runs.
+- Services with no use here are masked, for a shorter boot and to keep them
+  out of the way of playback. `systemctl list-unit-files --state=masked`
+  lists them, and `sudo systemctl unmask <name>` brings one back from the
+  next boot.
 
-起動を短くし、再生の邪魔をしないように、使わないサービスは止めてある。
-一覧は `systemctl list-unit-files --state=masked` で見られ、
-`sudo systemctl unmask 名前` で戻せる（次の起動から動く）。
+### Try a change on the device
 
-## 変更を実機で試す
-
-イメージを作り直さなくても、動いている実機にSSHで変更を入れられる。
-先に[SSH](#ssh)を有効にしておく。
+`deploy.sh` sends your working tree, uncommitted changes included, to a
+running device over SSH. It replaces only what changed and restarts the
+affected services, so there is no need to rebuild the image. Turn on SSH
+first (see [Settings](#settings)).
 
 ```sh
-./deploy.sh                    # 既定の送り先: pi@a2dp-usb-bridge.local
-./deploy.sh pi@192.168.1.20    # 送り先を指定する場合
+./deploy.sh                    # to pi@a2dp-usb-bridge.local
+./deploy.sh pi@192.168.1.20    # to another address
 ```
 
-手元のファイルを（コミット前の変更も含めて）送り、変わったものだけを
-入れ替えて、関係するサービスを再起動する。再生は止まる。
-ブート設定（`config-a2dp.txt` など）が変わったときは、そのあと本体を
-再起動すると反映される。
-WindowsではGit Bashで実行する。
+Playback stops when it runs. After a change to the boot configuration (such
+as `config-a2dp.txt`), restart the device. On Windows, run it in Git Bash.
 
-実行のたびに `pi` のパスワードを聞かれる。省くには、実機で一度だけ
-次を実行する。`pi` でログインできる人は誰でも管理者の操作が
-できるようになるので、開発に使う機器だけにする。
+It asks for `pi`'s password each time. To skip that, run the following once
+on the device. Anyone who can log in as `pi` then has full admin rights, so
+do this only on a device used for development.
 
 ```sh
 echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
 ```
 
-元に戻すときは `sudo rm /etc/sudoers.d/a2dp-dev`。
+To undo it, run `sudo rm /etc/sudoers.d/a2dp-dev`.
 
-## イメージのビルド
+### Build the image
 
-GitHub Actions（`.github/workflows/build-image.yml`）が
-pi-gen（32bit版の `master` ブランチ）＋Dockerでイメージを作る。
-手動実行（workflow_dispatch）か `v*` タグのpushで起動し、
-タグの場合はReleaseに `.img.xz` が添付される。
+`deploy.sh` is enough for most changes. Build an image for a release, or
+for what only an image can test: the first boot and `01-run.sh`.
 
-ローカルで作る場合も同じ手順: pi-genをcloneし、`image/config` と
-`image/stage-a2dp` を配置、`app/*.py`、`alsa/*.c`、`systemd/*.service` を
-`stage-a2dp/00-install/files/` 以下の同じ名前のフォルダーにコピーして
-`./build-docker.sh`。
+Push a `v*` tag, and GitHub Actions (`.github/workflows/build-image.yml`)
+builds the image with pi-gen (`master` branch, 32-bit) in Docker and
+attaches the `.img.xz` to the release.
 
-## 既知の制限
+To build locally, follow the steps in the workflow: put `image/config` and
+`image/stage-a2dp` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`
+into the stage, and run `./build-docker.sh`.
 
-- Pi Zero WはWi-FiとBluetoothがアンテナ共有。ラジオ再生中のBTや
-  その逆は不安定になりうるため、モードは排他にしてある。
-- Bluetoothコーデックは aptX HD / aptX / SBC。どれを使うかはスマホ側が
-  決める（aptX対応のAndroidなら通常 aptX HD、iPhoneなど aptX 非対応の
-  機種は SBC）。ブリッジからつないだときは、aptX HD か aptX が使えれば
-  それになる。使われているコーデックは、Androidなら開発者向けオプションの
-  「Bluetooth オーディオ コーデック」で確認できる。
-  - AAC は非対応（Debian の BlueALSA は AAC ライブラリ fdk-aac なしで
-    ビルドされているため。対応するにはソースからのビルドが必要）。
-  - LDAC / LHDC / aptX Adaptive は非対応（受信側のデコーダがないため）。
-  - USB DAC が 16bit/48kHz なので、aptX HD の 24bit は 16bit に丸められる。
-  - aptX HD で音が途切れる場合は、Zero W の Bluetooth（4.1、Wi-Fiと
-    アンテナ共有）の帯域が足りていない可能性がある。Androidの開発者向け
-    オプションで aptX に切り替えて試せる。
-  - 接続したままコーデックを切り替えると、音が20秒ほど止まることがある。
-    自動でつなぎ直し、再生中だった曲は続きから鳴る。
-- 出力は48kHz固定（CM108の仕様に合わせたもの）。44.1kHz素材は
-  リサンプルされる。
-- ヘッドセットのリモコンなど、USBオーディオデバイス側のボタンで変えた音量は
-  画面に出ない。次にジョイスティックで音量を変えると、画面の音量に戻る。
-- LCDの文字は GNU Unifont。絵文字は表示できない。
-- `alsa_device` を `default` 以外にすると、ラジオではスペクトラム
-  アナライザーが動かない（音は出る）。
-
-## ライセンス
+## License
 
 MIT

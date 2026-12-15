@@ -211,10 +211,12 @@ AVRCPで取得してLCDに表示する。
 ## 仕組み
 
 ```
-スマホ ──A2DP──────▶ BlueZ ──▶ BlueALSA ──▶ bluealsa-aplay ──┐
-                                                              ├─▶ ALSA ─▶ USB DAC ─▶ アンプ
-ネットラジオ ──▶ mpv（48kHz固定）────────────────────────────┘    │
-                                                                   └─▶ スペクトラムアナライザー
+スマホ
+  └─A2DP──► BlueZ ──► BlueALSA ──► bluealsa-aplay ──┐
+                                                    ├──► ALSA ──► USB DAC ──► アンプ
+  ┌──► mpv (48kHz) ─────────────────────────────────┘     │
+  │                                                       └──► スペクトラムアナライザー
+ネットラジオ
 
 app/main.py … モード管理・ボタン
 app/ui.py … 画面の描画

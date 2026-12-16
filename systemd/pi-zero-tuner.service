@@ -1,16 +1,16 @@
 [Unit]
-Description=a2dp-usb-bridge UI / mode manager
+Description=pi-zero-tuner UI / mode manager
 # Not after the network, which takes long to come up: Bluetooth does without
 # it, and the radio tries again until it is there.
 After=bluetooth.service bluealsa.service
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/a2dp-usb-bridge
+WorkingDirectory=/opt/pi-zero-tuner
 # Raspberry Pi OS soft-blocks radios it does not know by device path, and
 # the path of the Zero W's Bluetooth depends on the kernel version.
 ExecStartPre=-/usr/sbin/rfkill unblock bluetooth
-ExecStart=/usr/bin/python3 /opt/a2dp-usb-bridge/main.py
+ExecStart=/usr/bin/python3 /opt/pi-zero-tuner/main.py
 Restart=on-failure
 RestartSec=3
 # GPIO/LCD access; runs as root to keep it simple on a single-purpose
@@ -20,8 +20,8 @@ User=root
 # back, so the shutdown can be followed there (see lcd.py).
 TTYPath=/dev/tty1
 TTYReset=yes
-# /run/a2dp-usb-bridge for mpv's IPC socket (see radio.py).
-RuntimeDirectory=a2dp-usb-bridge
+# /run/pi-zero-tuner for mpv's IPC socket (see radio.py).
+RuntimeDirectory=pi-zero-tuner
 RuntimeDirectoryMode=0700
 
 [Install]

@@ -34,17 +34,17 @@ jobs:
       - name: Assemble pi-gen stage
         run: |
           cp image/config pi-gen/config
-          cp -r image/stage-a2dp pi-gen/stage-a2dp
+          cp -r image/stage-tuner pi-gen/stage-tuner
           # Single source of truth: app/, alsa/ and systemd/ live at repo
           # root, copy them into the stage's files/ for 01-run.sh.
-          mkdir -p pi-gen/stage-a2dp/00-install/files/app \
-                   pi-gen/stage-a2dp/00-install/files/alsa \
-                   pi-gen/stage-a2dp/00-install/files/systemd
-          cp app/*.py pi-gen/stage-a2dp/00-install/files/app/
-          cp alsa/*.c pi-gen/stage-a2dp/00-install/files/alsa/
-          cp systemd/*.service pi-gen/stage-a2dp/00-install/files/systemd/
-          chmod +x pi-gen/stage-a2dp/prerun.sh \
-                   pi-gen/stage-a2dp/00-install/01-run.sh
+          mkdir -p pi-gen/stage-tuner/00-install/files/app \
+                   pi-gen/stage-tuner/00-install/files/alsa \
+                   pi-gen/stage-tuner/00-install/files/systemd
+          cp app/*.py pi-gen/stage-tuner/00-install/files/app/
+          cp alsa/*.c pi-gen/stage-tuner/00-install/files/alsa/
+          cp systemd/*.service pi-gen/stage-tuner/00-install/files/systemd/
+          chmod +x pi-gen/stage-tuner/prerun.sh \
+                   pi-gen/stage-tuner/00-install/01-run.sh
           # stage2 has its own EXPORT_IMAGE (the plain Lite image);
           # only export our stage.
           touch pi-gen/stage2/SKIP_IMAGES
@@ -63,7 +63,7 @@ jobs:
       - name: Upload image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: a2dp-usb-bridge-image
+          name: pi-zero-tuner-image
           path: pi-gen/deploy/*.img.xz
           if-no-files-found: error
           retention-days: 30

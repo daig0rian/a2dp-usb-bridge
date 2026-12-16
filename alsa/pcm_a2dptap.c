@@ -199,7 +199,7 @@ SND_PCM_PLUGIN_DEFINE_FUNC(a2dptap)
 	if (!tap)
 		return -ENOMEM;
 	tap->ext.version = SND_PCM_EXTPLUG_VERSION;
-	tap->ext.name = "a2dp-usb-bridge audio tap";
+	tap->ext.name = "pi-zero-tuner audio tap";
 	tap->ext.callback = &tap_callback;
 	tap->ext.private_data = tap;
 

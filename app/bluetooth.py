@@ -8,8 +8,9 @@ move SBC-decoded audio to the USB DAC. This module only does:
   * adapter setup: alias, discoverable, pairable;
   * AVRCP: read MediaPlayer1 Track metadata (Title/Artist/Status) for
     the LCD and send Play/Pause/Next/Previous back to the phone;
-  * connect the phone used last, at start-up and when Bluetooth is
-    chosen; disconnect it when another source is chosen; tell main.py
+  * connect the phone used last when Bluetooth is chosen (the app
+    starts with the radio); disconnect it when another source is
+    chosen; tell main.py
     when a phone connects by itself (see chosen_on_phone);
   * reconnect the phone when BlueALSA has lost its audio (see
     _check_audio_path).
@@ -48,7 +49,7 @@ PLAYER_IFACE = "org.bluez.MediaPlayer1"
 TRANSPORT_IFACE = "org.bluez.MediaTransport1"
 PROPS_IFACE = "org.freedesktop.DBus.Properties"
 OM_IFACE = "org.freedesktop.DBus.ObjectManager"
-AGENT_PATH = "/a2dp_usb_bridge/agent"
+AGENT_PATH = "/pi_zero_tuner/agent"
 BLUEALSA = "org.bluealsa"
 BLUEALSA_PATH = "/org/bluealsa"
 BLUEALSA_PCM_IFACE = "org.bluealsa.PCM1"
@@ -61,7 +62,7 @@ CONFIRM_DELAY = 2
 RECONNECT_DELAY = 4
 RECONNECT_LIMIT = 3     # attempts in a row before giving up
 
-PHONE_PATH = "/var/lib/a2dp-usb-bridge/phone"   # BlueZ path, see _remember
+PHONE_PATH = "/var/lib/pi-zero-tuner/phone"   # BlueZ path, see _remember
 GOOD_CODECS = ("aptX-HD", "aptX")       # better than SBC, best first
 
 # Profiles a speaker needs. Pairing is auto-accepted (no UI), but any
@@ -128,7 +129,7 @@ if _DBUS:
 
 
 class Bluetooth:
-    def __init__(self, name="a2dp-usb-bridge"):
+    def __init__(self, name="pi-zero-tuner"):
         self.name = name
         self.title = ""
         self.artist = ""
@@ -145,8 +146,8 @@ class Bluetooth:
         # Paired phones. Until BlueZ is up, which takes a while at boot,
         # the one used last is taken to be still paired.
         self._phones = {self._phone} if self._phone else set()
-        self.connecting = _DBUS  # connecting a phone, or about to
-        self._wanted = True     # Bluetooth is the source chosen
+        self.connecting = False  # connecting a phone, or about to
+        self._wanted = False    # Bluetooth is the source chosen
         self._called = False    # connected from here: check the codec
         self._dropping = set()  # devices being disconnected from here
         self._calling = None    # device being connected from here

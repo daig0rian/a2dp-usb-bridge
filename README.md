@@ -1,63 +1,68 @@
-# a2dp-usb-bridge
+# pi-zero-tuner
 
 English | [日本語](README.ja.md)
 
-A Bluetooth receiver for USB audio devices, built with a
-Raspberry Pi Zero W + Waveshare LCD HAT.
+A '90s-style internet radio tuner for your amp, built with a
+Raspberry Pi Zero W + Waveshare LCD HAT. It plays SomaFM with no phone
+needed, and takes your phone's music over Bluetooth too.
 
 <!-- Photo of the device in use goes here. -->
 
 Write the image to an SD card, put your Wi-Fi details in a text file on it,
-and power on. Then choose `a2dp-usb-bridge` in your phone's Bluetooth settings,
-and that's it.
+connect it to your amp and power on, and the radio plays. To play from your
+phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 
 ## Features
 
-- **Bluetooth for your USB audio device.** Listen to your phone's music
-  wirelessly through an amp with a USB input, for example.
-- **A '90s music player screen** that shows the track and a spectrum
-  analyzer.
-- **Lightweight.** Runs on a single Raspberry Pi Zero W.
+- **Internet radio, no phone needed.** All of SomaFM's channels (about 50),
+  switched with the buttons.
+- **A '90s music player screen** that shows the station, the track and a
+  spectrum analyzer. Nice to leave on and look at.
+- **Plugs into your amp over USB.** Into an amp with a USB input, or through
+  an inexpensive USB audio adapter and a 3.5 mm to RCA cable into an amp's
+  line input.
+- **Bluetooth input.** Now and then, play your phone's music through the
+  same amp.
 - **A case that looks like audio gear.** Print it on a 3D printer: screen
   and buttons on the front, cables at the back.
-- **Internet radio.** About 50 SomaFM stations, switched with the buttons.
-  No phone needed.
+- **Lightweight.** Runs on a single Raspberry Pi Zero W.
 
 ## What you need
 
 - Raspberry Pi Zero W
 - Waveshare 1.3inch LCD HAT (240×240, a joystick and three keys)
-- A USB audio device, such as an amp with a USB input. It was made for one
-  with a CM108 (16-bit, 48 kHz).
+- A USB audio device: an amp with a USB input, or a USB audio adapter with
+  a 3.5 mm output (and a 3.5 mm to RCA cable for an amp's line input). It
+  was made for one with a CM108 (16-bit, 48 kHz).
 - A micro USB OTG cable for it. It goes in the Pi's USB port, not PWR IN.
 - A microSD card and a micro USB power supply
 - Optional: the case (see [Case](#case))
 
 ## Set it up
 
-1. Download `*-a2dp-usb-bridge.img.xz` from
-   [Releases](https://github.com/daig0rian/a2dp-usb-bridge/releases/latest).
+1. Download `*-pi-zero-tuner.img.xz` from
+   [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest).
 2. Write it to the microSD card with Raspberry Pi Imager or a similar tool.
    Imager's OS customisation is not used; the next step takes its place.
-3. On the card's boot partition, open `a2dp-usb-bridge.conf` and fill in
+3. On the card's boot partition, open `pi-zero-tuner.conf` and fill in
    `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
-4. Put the card in the Pi and power it on. The first boot sets up the Wi-Fi
-   and the host name.
-5. On your phone, choose `a2dp-usb-bridge` in the Bluetooth settings. No PIN
-   is needed.
+4. Connect the USB audio device to your amp, put the card in the Pi and
+   power it on. The first boot sets up the Wi-Fi and the host name.
+5. Once it has started up, the radio plays. To play from your phone, choose
+   `pi-zero-tuner` in its Bluetooth settings; no PIN is needed.
 
 ### Settings
 
-`a2dp-usb-bridge.conf` on the boot partition has these keys:
+`pi-zero-tuner.conf` on the boot partition has these keys:
 
 | Key | Sets |
 |---|---|
 | `wifi_ssid`, `wifi_psk` | The Wi-Fi network and its password. Applied on the first boot |
 | `password` | The password of the login user `pi`. Also turns on SSH with password login |
 | `ssh_authorized_key` | An SSH public key for `pi`. Also turns on SSH |
-| `hostname` | The host name (default `a2dp-usb-bridge`). Applied on the first boot |
-| `bt_name` | The name your phone sees (default `a2dp-usb-bridge`) |
+| `hostname` | The host name (default `pi-zero-tuner`). Applied on the first boot |
+| `bt_name` | The name your phone sees (default `pi-zero-tuner`) |
 | `volume` | The volume at start-up, 0–100 (default `80`) |
 | `alsa_device` | The ALSA device the radio plays to (default `default`) |
 
@@ -69,7 +74,7 @@ and that's it.
   `raspberry` can't be used over SSH.
 - To change the Wi-Fi network, write `wifi_ssid` and `wifi_psk` again and
   restart. For a network without a password, write `wifi_ssid`, delete
-  `/var/lib/a2dp-usb-bridge/firstboot-done` on the device, and restart.
+  `/var/lib/pi-zero-tuner/firstboot-done` on the device, and restart.
 - Line endings from Windows Notepad (CRLF) are fine.
 
 ## Use it
@@ -94,6 +99,18 @@ unplug the power. To turn it on again, plug the power back in. While it
 starts up and shuts down, the screen shows the Linux console, so you can see
 how far along it is.
 
+### Radio
+
+All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
+San Francisco (51 in December 2026). The list is fetched from SomaFM at
+start-up, so new and seasonal channels appear by themselves; if it can't be
+fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
+a stream that drops is reconnected through the next server. If the network
+goes down, it keeps trying, and plays again once the network is back.
+
+When it is powered on, the radio plays the station played last, also when
+the power was cut without KEY3.
+
 ### Bluetooth
 
 The phone is connected only in Bluetooth mode. Switching to the radio or
@@ -101,9 +118,9 @@ Stop pauses the phone and disconnects it, so its sound comes out of the
 phone again; KEY1 connects it again. Connecting from the phone while on the
 radio or Stop switches to Bluetooth mode.
 
-From the second time on, the bridge connects to the phone used last when it
-is powered on. If the phone wasn't nearby, press KEY1 or connect from the
-phone.
+When it is powered on, the radio plays and no phone is connected. To play
+from the phone, press KEY1, which connects the phone used last, or connect
+from the phone.
 
 Only audio (A2DP and AVRCP) is accepted; other connection requests are
 refused. As with any Bluetooth speaker, anyone nearby can pair and play.
@@ -111,17 +128,6 @@ refused. As with any Bluetooth speaker, anyone nearby can pair and play.
 The Zero W shares one antenna between Wi-Fi and Bluetooth, and both would
 need the USB audio device, so Bluetooth and the radio never play at the
 same time.
-
-### Radio
-
-All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
-San Francisco (51 in December 2026). The list is fetched from SomaFM at
-start-up, so new and seasonal channels appear by themselves; if it can't be
-fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
-a stream that drops is reconnected through the next server.
-
-The radio starts with the station that was selected when the device was
-last powered off with KEY3.
 
 ### Screen
 
@@ -209,7 +215,7 @@ Internet radio
 | `app/bluetooth.py` | Pairing agent; AVRCP for track info and playback control |
 | `app/radio.py` | Station list from SomaFM; controls mpv |
 | `alsa/pcm_a2dptap.c` | ALSA plugin that copies the playing sound for the screen and passes it on unchanged |
-| `image/stage-a2dp/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
+| `image/stage-tuner/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
 | `case/` | The case |
 
 - Sound goes straight to ALSA, without PulseAudio or PipeWire, which keeps
@@ -230,22 +236,22 @@ affected services, so there is no need to rebuild the image. Turn on SSH
 first (see [Settings](#settings)).
 
 ```sh
-./deploy.sh                    # to pi@a2dp-usb-bridge.local
+./deploy.sh                    # to pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # to another address
 ```
 
 Playback stops when it runs. After a change to the boot configuration (such
-as `config-a2dp.txt`), restart the device. On Windows, run it in Git Bash.
+as `config-tuner.txt`), restart the device. On Windows, run it in Git Bash.
 
 It asks for `pi`'s password each time. To skip that, run the following once
 on the device. Anyone who can log in as `pi` then has full admin rights, so
 do this only on a device used for development.
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
 ```
 
-To undo it, run `sudo rm /etc/sudoers.d/a2dp-dev`.
+To undo it, run `sudo rm /etc/sudoers.d/tuner-dev`.
 
 ### Build the image
 
@@ -257,7 +263,7 @@ builds the image with pi-gen (`master` branch, 32-bit) in Docker and
 attaches the `.img.xz` to the release.
 
 To build locally, follow the steps in the workflow: put `image/config` and
-`image/stage-a2dp` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`
+`image/stage-tuner` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`
 into the stage, and run `./build-docker.sh`.
 
 ## License

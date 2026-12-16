@@ -1,4 +1,4 @@
-"""a2dp-usb-bridge main: mode manager + HAT button UI.
+"""pi-zero-tuner main: mode manager + HAT button UI.
 
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
@@ -8,6 +8,9 @@ between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
   KEY2  Internet radio (mpv subprocess; phone paused and disconnected)
   KEY3  Stop (radio off, phone paused and disconnected); held down:
         power off
+
+It starts with the radio, on the station played last: power on, and it
+plays.
 
 Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
@@ -28,7 +31,7 @@ from lcd import LCD
 from radio import RadioPlayer
 from ui import UI, View
 
-log = logging.getLogger("a2dp-usb-bridge")
+log = logging.getLogger("pi-zero-tuner")
 
 # WaveShare 1.3inch LCD HAT, all active-low with pull-ups.
 PINS = {
@@ -91,9 +94,10 @@ def wait_for_sound_card():
 class App:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.mode = "BT"            # BT | RADIO | STOP | OFF
+        self.mode = "RADIO"         # BT | RADIO | STOP | OFF
         self.volume = cfg["volume"]
         self._volume_lock = threading.Lock()
+        self._sound_ready = threading.Event()   # see _init_volume
         self.lcd = LCD()
         self.bt = Bluetooth(cfg["bt_name"])
         self.radio = RadioPlayer(cfg["alsa_device"], self.volume)
@@ -123,6 +127,7 @@ class App:
 
     def _radio_worker(self, token):
         try:
+            self._sound_ready.wait()
             self.apply_volume()     # the USB device may be another one now
             self.radio.start(token)
         except Exception:
@@ -144,8 +149,11 @@ class App:
             self.mode = "STOP"
 
     def _init_volume(self):
+        # The radio starts at boot, too: it waits for this, or systemd's
+        # restore of the card's volume could come after ours.
         wait_for_sound_card()
         self.apply_volume()
+        self._sound_ready.set()
 
     def apply_volume(self):
         """Set the volume in one place only, or the radio would be turned
@@ -228,8 +236,8 @@ class App:
                 "%g kHz" % round(rate / 1000, 1) if rate else ""))
             return View("RADIO", state, title, info, int(radio.elapsed),
                         self.volume)
-        info = {"connecting": "接続中", "retrying": "再接続待ち",
-                "failed": "接続失敗"}.get(state, "停止")
+        info = {"connecting": "接続中",
+                "retrying": "再接続待ち"}.get(state, "停止")
         return View("RADIO",
                     "busy" if state in ("connecting", "retrying")
                     else "stopped", title, info, volume=self.volume)
@@ -273,6 +281,8 @@ class App:
     def run(self):
         threading.Thread(target=self._init_volume, daemon=True).start()
         self.ui.start()
+        log.info("mode: RADIO")
+        self._start_radio(self.radio.select())
         if not _GPIO:
             while True:            # headless: no buttons to watch
                 self.poll_radio()
@@ -317,7 +327,7 @@ def main():
         level=logging.INFO,
         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = config_mod.load()
-    log.info("starting a2dp-usb-bridge: %s",
+    log.info("starting pi-zero-tuner: %s",
              {k: ("***" if k == "wifi_psk" and v else v)
               for k, v in cfg.items()})
     app = App(cfg)

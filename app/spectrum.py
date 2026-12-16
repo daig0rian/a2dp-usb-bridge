@@ -29,7 +29,7 @@ F_LOW, F_HIGH = 50, 16000      # Hz
 
 # Seconds from reading the audio to the middle of the time its bars are
 # seen, measured on the Zero W: 20 ms to calculate and draw, 30 ms until the
-# LCD shows them (the kernel waits up to 20 ms, see fps in config-a2dp.txt)
+# LCD shows them (the kernel waits up to 20 ms, see fps in config-tuner.txt)
 # and half of a 50 ms frame. The players' ALSA buffers must be longer than
 # this plus half an FFT window, or there is no audio to look ahead to.
 LEAD = 0.075

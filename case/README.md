@@ -55,7 +55,7 @@ HAT を前面パネルとして立て、その後ろに Pi を寝かせて収め
 
 | ファイル | 内容 |
 |---|---|
-| `a2dp_case.scad` | 本体（パラメトリック） |
+| `tuner_case.scad` | 本体（パラメトリック） |
 | `stl/*.stl` | 印刷用 STL（印刷する向きで出力済み） |
 | `images/*.png` | プレビュー画像 |
 | `build.sh` | STL と画像を作り直す（干渉チェック付き） |
@@ -159,7 +159,7 @@ LCD HAT の実物をノギスで測った値（部品の高さは基板ごと測
 厚さを引いた）。**Ｌ型ピンヘッダで HAT がどこに来るか（`hat_reach` と
 `hat_drop`）は、ヘッダの図面と HAT のソケットの高さの推定値から計算した
 値なので、ヘッダを付けて HAT を奥まで挿したら必ず測る。** 違えば
-`a2dp_case.scad` の `hat_socket_h`（HAT のソケットの高さ）を直すか、
+`tuner_case.scad` の `hat_socket_h`（HAT のソケットの高さ）を直すか、
 `hat_reach` / `hat_drop` に実測値を直接書く。
 
 | パラメータ | 測る場所 | 既定値 |
@@ -251,7 +251,7 @@ F6（レンダリング）→ STL 書き出し。`part` で出すパーツ（`tr
 選ぶ。コマンドラインなら:
 
 ```sh
-openscad -o stl/tray.stl -D 'part="tray"' -D 'hat_reach=7.8' a2dp_case.scad
+openscad -o stl/tray.stl -D 'part="tray"' -D 'hat_reach=7.8' tuner_case.scad
 ```
 
 `hat_reach` / `hat_drop` / `screw_pilot` はトレイとカバーの両方に効くので、

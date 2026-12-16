@@ -4,8 +4,9 @@ Stations: every SomaFM channel. The list below is what SomaFM had when
 it was written; at start-up it is replaced by SomaFM's current list
 (channels.json), so new and seasonal channels show up without a code
 change. Streams are plain Icecast MP3 at 128 kbps on several mirror
-servers; a reconnect moves on to the next mirror. The station chosen last
-is saved when the app ends and is the first one next time.
+servers; a reconnect moves on to the next mirror. A station is saved once
+it is heard, so the next start, also after the power was cut, plays the
+one played last.
 
 Playback is an mpv subprocess pinned to ALSA at 48 kHz (the CM108 in
 the target amp only does 16bit/48kHz). Launching mpv takes the Zero W
@@ -24,9 +25,12 @@ playing after the user switched station or mode.
 Reconnect: if a stream ends or does not open (mpv goes idle), or mpv
 dies, a reconnect is scheduled with back-off (RETRY_DELAYS). The UI loop
 calls poll() a few times per second, which hands back a start token once
-it is due. After the last delay we give up and report "failed" until the
-user picks a station again. Playing steadily for STABLE_SECS resets the
-back-off.
+it is due. After the last delay it goes on trying at that interval, for
+as long as it takes: nobody may be there to pick the station again.
+Playing steadily for STABLE_SECS resets the back-off. While there is no
+route to the internet (at boot, before the Wi-Fi is up, or after it
+dropped), a start waits for one and stays "connecting", so it plays as
+soon as the network is back.
 
 A loaded stream does not mean sound: it can take a while to start, and
 it can stall. While one is loaded, a watcher thread asks mpv once a
@@ -53,12 +57,12 @@ LIST_RETRY_DELAYS = (10, 30, 60, 300)   # seconds; then every 300 s
 SETTLE_SECS = 0.3   # wait before starting: skipping through stations
                     # does not connect to each one passed
 MPV_READY_SECS = 30  # longest wait for a new mpv to answer
-# mpv's control socket. /run/a2dp-usb-bridge is the service's
+# mpv's control socket. /run/pi-zero-tuner is the service's
 # RuntimeDirectory (root-only, 0700), not world-writable /tmp where
 # another local user could pre-create or swap the path.
 IPC_PATH = os.path.join(
-    os.environ.get("RUNTIME_DIRECTORY", "/run/a2dp-usb-bridge"), "mpv.sock")
-STATION_PATH = "/var/lib/a2dp-usb-bridge/station"   # id and name
+    os.environ.get("RUNTIME_DIRECTORY", "/run/pi-zero-tuner"), "mpv.sock")
+STATION_PATH = "/var/lib/pi-zero-tuner/station"   # id and name
 
 
 class Station:
@@ -132,6 +136,17 @@ def valid_id(ident):
     return isinstance(ident, str) and re.fullmatch(r"[a-z0-9]+", ident)
 
 
+def online():
+    """Whether there is a default route (IPv4), that is, a way out to the
+    internet. True if that cannot be told."""
+    try:
+        with open("/proc/net/route", encoding="ascii") as fh:
+            return any(line.split()[1] == "00000000"
+                       for line in fh.readlines()[1:] if line.strip())
+    except (OSError, IndexError):
+        return True
+
+
 def fetch_stations():
     """SomaFM's current channel list (network I/O)."""
     with urllib.request.urlopen(CHANNELS_URL, timeout=10) as resp:
@@ -147,7 +162,7 @@ def fetch_stations():
 
 
 class RadioPlayer:
-    RETRY_DELAYS = (2, 5, 10, 30, 60)   # seconds, then give up
+    RETRY_DELAYS = (2, 5, 10, 30, 60)   # seconds, then every 60 s
     STABLE_SECS = 30                    # playing this long resets back-off
 
     def __init__(self, alsa_device="default", volume=80):
@@ -158,7 +173,6 @@ class RadioPlayer:
         self.playing = False     # a stream is loaded
         self.connecting = False  # between select() and loading a stream
         self.retry_at = None     # monotonic time a reconnect is due
-        self.failed = False      # gave up reconnecting
         self._retries = 0
         self._audio = None       # None (no sound) | "playing" | "paused"
         self._audio_since = None  # monotonic time sound started
@@ -199,16 +213,23 @@ class RadioPlayer:
             self.stations.append(Station(ident, name))
         self.index = ids.index(ident)
 
-    def save_station(self):
-        """Keep the selected station for the next start. Writes to the SD
-        card only if it is another one than last time."""
-        with self._lock:
-            text = "%s %s" % (self.station.id, self.station.name)
+    def save_station(self, station=None):
+        """Keep a station, by default the selected one, for the next start.
+        Writes to the SD card only if it is another one than last time, and
+        so that a power cut leaves the old file or the new one."""
+        if station is None:
+            with self._lock:
+                station = self.station
+        text = "%s %s" % (station.id, station.name)
         if text == self._saved:
             return
+        temp = STATION_PATH + ".new"
         try:
-            with open(STATION_PATH, "w", encoding="utf-8") as fh:
+            with open(temp, "w", encoding="utf-8") as fh:
                 fh.write(text + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(temp, STATION_PATH)
             self._saved = text
         except OSError as exc:
             log.warning("radio: cannot save the station: %s", exc)
@@ -239,15 +260,13 @@ class RadioPlayer:
 
     @property
     def state(self):
-        """connecting | playing | paused | retrying | failed | stopped"""
+        """connecting | playing | paused | retrying | stopped"""
         if self.connecting:
             return "connecting"
         if self.playing:
             return self._audio or "connecting"
         if self.retry_at is not None:
             return "retrying"
-        if self.failed:
-            return "failed"
         return "stopped"
 
     @property
@@ -259,7 +278,6 @@ class RadioPlayer:
     def _reset_retry_locked(self):
         self._retries = 0
         self.retry_at = None
-        self.failed = False
 
     # -- control (call from the UI thread) -----------------------------
     def select(self, index=None, delta=0):
@@ -311,12 +329,8 @@ class RadioPlayer:
 
     def _schedule_retry_locked(self, reason):
         self.connecting = False
-        if self._retries >= len(self.RETRY_DELAYS):
-            log.error("radio: %s: %s; giving up", self.station.name, reason)
-            self.retry_at = None
-            self.failed = True
-            return
-        delay = self.RETRY_DELAYS[self._retries]
+        delay = self.RETRY_DELAYS[
+            min(self._retries, len(self.RETRY_DELAYS) - 1)]
         self._retries += 1
         self.retry_at = time.monotonic() + delay
         log.warning("radio: %s: %s; retry %d in %ss", self.station.name,
@@ -328,6 +342,8 @@ class RadioPlayer:
         case another button press supersedes it; then does nothing."""
         asked = time.monotonic()
         time.sleep(SETTLE_SECS)
+        if not self._wait_for_network(token):
+            return False
         ready = self._wait_for_mpv(token)
         with self._lock:
             if token != self._gen:
@@ -349,6 +365,15 @@ class RadioPlayer:
             threading.Thread(target=self._watch_audio, args=(token, asked),
                              daemon=True).start()
             return True
+
+    def _wait_for_network(self, token):
+        """Wait until there is a way out to the internet. Returns False if
+        the start was superseded meanwhile."""
+        while not online():
+            if token != self._gen:
+                return False
+            time.sleep(1)
+        return True
 
     def _wait_for_mpv(self, token):
         """Launch mpv if there is none and wait until it answers. The
@@ -376,6 +401,7 @@ class RadioPlayer:
         screen says "playing" as soon as it can be heard."""
         heard = False
         while True:
+            heard_now = None     # the station, when its sound has started
             # Idle although a stream was loaded: it ended or never opened.
             ended = self._get_property("idle-active") is True
             audio = self._query_audio()
@@ -397,12 +423,15 @@ class RadioPlayer:
                     self.stream_info = info
                 if audio == "playing" and not heard:
                     heard = True
+                    heard_now = self.station
                     log.info("radio: sound after %.1fs",
                              time.monotonic() - asked)
                 if audio is None:
                     self._audio_since = None
                 elif self._audio_since is None:
                     self._audio_since = time.monotonic()
+            if heard_now:
+                self.save_station(heard_now)
             time.sleep(1 if heard else 0.2)
 
     def play(self, index=None):

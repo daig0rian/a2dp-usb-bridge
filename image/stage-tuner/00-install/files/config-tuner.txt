@@ -1,4 +1,4 @@
-# Settings a2dp-usb-bridge needs, included from config.txt. Updates replace
+# Settings pi-zero-tuner needs, included from config.txt. Updates replace
 # this file; put settings of your own into config.txt.
 
 # Sound goes to the USB DAC only.

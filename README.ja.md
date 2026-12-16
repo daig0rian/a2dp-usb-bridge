@@ -1,55 +1,56 @@
-# a2dp-usb-bridge
+# pi-zero-tuner
 
 [English](README.md) | 日本語
 
-Raspberry Pi Zero W + Waveshare LCD HAT で作る、USB オーディオ機器用の Bluetooth レシーバーです。
+Raspberry Pi Zero W + Waveshare LCD HAT で作る、アンプにつなぐ90年代風のネットラジオチューナーです。スマホなしで SomaFM を聴けて、スマホの音楽も Bluetooth で流せます。
 
 <!-- 稼働中の実機の写真をここに入れる -->
 
-SD カードにイメージを書き込み、テキストファイルに Wi-Fi の設定を書いて電源を入れれば使えます。あとはスマホの Bluetooth 設定で `a2dp-usb-bridge` を選ぶだけです。
+SD カードにイメージを書き込み、テキストファイルに Wi-Fi の設定を書きます。アンプにつないで電源を入れると、ラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。
 
 ## 特徴
 
-- **USB オーディオ機器を Bluetooth で鳴らせる。** USB 入力のあるアンプなどで、スマホの音楽をワイヤレスで聴けます。
-- **90年代の音楽プレーヤー風の画面。** 曲名とスペクトラムアナライザーを表示します。
-- **軽量。** Raspberry Pi Zero W 1台で動作します。
+- **スマホなしでネットラジオ。** SomaFM の全チャンネル（50局ほど）をボタンで切り替えて聴けます。
+- **90年代の音楽プレーヤー風の画面。** 局名、曲名、スペクトラムアナライザーを表示します。つけっぱなしで眺めていられます。
+- **USB でアンプにつなぐ。** USB 入力のあるアンプに直接、または安価な USB オーディオ変換と 3.5mm→RCA ケーブルでアンプのライン入力につなぎます。
+- **Bluetooth 入力付き。** ときどきスマホの音楽を同じアンプで流せます。
 - **オーディオ機器らしいケース。** 3D プリントで作れます。正面に画面とボタン、背面にケーブルが来る形です。
-- **ネットラジオ。** スマホがなくても、SomaFM の50局ほどをボタンで切り替えて聴けます。
+- **軽量。** Raspberry Pi Zero W 1台で動作します。
 
 ## 用意するもの
 
 - Raspberry Pi Zero W
 - Waveshare 1.3inch LCD HAT（240×240、ジョイスティックとキー3個）
-- USB オーディオ機器（USB 入力のあるアンプなど）。CM108（16bit/48kHz）の USB 入力を想定して作っています
+- USB オーディオ機器。USB 入力のあるアンプか、3.5mm 出力の USB オーディオ変換（アンプのライン入力へは 3.5mm→RCA ケーブルで）。CM108（16bit/48kHz）を想定して作っています
 - それをつなぐ micro USB OTG ケーブル。Pi の USB ポートに挿します（PWR IN ではありません）
 - microSD カードと micro USB の電源
 - ケース（任意。[ケース](#ケース)を参照）
 
 ## 入れ方
 
-1. [Releases](https://github.com/daig0rian/a2dp-usb-bridge/releases/latest) から `*-a2dp-usb-bridge.img.xz` をダウンロードします。
+1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager などで microSD カードに書き込みます。Imager の「OS のカスタマイズ」で入れた設定は使われず、次の手順で書く設定ファイルを使います。
-3. カードの boot パーティションにある `a2dp-usb-bridge.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
-4. カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。
-5. スマホの Bluetooth 設定で `a2dp-usb-bridge` を選びます。PIN は不要です。
+3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
+4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。
+5. 起動が終わるとラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。PIN は不要です。
 
 ### 設定ファイル
 
-boot パーティションの `a2dp-usb-bridge.conf` には、次の項目があります。
+boot パーティションの `pi-zero-tuner.conf` には、次の項目があります。
 
 | 項目 | 内容 |
 |---|---|
 | `wifi_ssid`, `wifi_psk` | Wi-Fi のネットワーク名とパスワード。初回起動時に反映 |
 | `password` | ログインユーザー `pi` のパスワード。設定すると、パスワードで SSH にログインできる |
 | `ssh_authorized_key` | `pi` の SSH 公開鍵。設定すると SSH が有効になる |
-| `hostname` | ホスト名（既定 `a2dp-usb-bridge`）。初回起動時に反映 |
-| `bt_name` | スマホに表示される名前（既定 `a2dp-usb-bridge`） |
+| `hostname` | ホスト名（既定 `pi-zero-tuner`）。初回起動時に反映 |
+| `bt_name` | スマホに表示される名前（既定 `pi-zero-tuner`） |
 | `volume` | 起動時の音量、0〜100（既定 `80`） |
 | `alsa_device` | ラジオの出力先の ALSA デバイス（既定 `default`） |
 
 - `wifi_psk` と `password` は、SD カードに平文で残さないため、反映したあと設定ファイルから自動で削除されます。Wi-Fi のパスワードは root だけが読める場所に保存されます。
 - SSH は `password` か `ssh_authorized_key` を設定するまで無効です。鍵だけを設定したときは鍵でのログインだけを受け付けるので、初期パスワード `raspberry` では SSH にログインできません。
-- Wi-Fi を変えるときは、`wifi_ssid` と `wifi_psk` を書き直して再起動します。パスワードのない Wi-Fi のときは、`wifi_ssid` を書き直し、実機の `/var/lib/a2dp-usb-bridge/firstboot-done` を削除してから再起動します。
+- Wi-Fi を変えるときは、`wifi_ssid` と `wifi_psk` を書き直して再起動します。パスワードのない Wi-Fi のときは、`wifi_ssid` を書き直し、実機の `/var/lib/pi-zero-tuner/firstboot-done` を削除してから再起動します。
 - Windows のメモ帳で保存したファイル（改行が CRLF）でも読み込めます。
 
 ## 使い方
@@ -71,21 +72,21 @@ boot パーティションの `a2dp-usb-bridge.conf` には、次の項目があ
 
 電源を切るときは KEY3 を長押しします。画面が消えたら、数秒待ってから電源を抜きます。もう一度使うときは電源を挿し直します。起動とシャットダウンの間は画面に Linux のコンソールが流れ、どこまで進んだかが分かります。
 
+### ラジオ
+
+[SomaFM](https://somafm.com/)（サンフランシスコの広告のないネットラジオ）の全チャンネルを聴けます（2026年12月時点で51局）。起動時に SomaFM から最新のチャンネル一覧を取得するので、新しい局や季節限定の局も自動で並びます。一覧を取得できないときは `app/radio.py` にある一覧を使います。音は 128kbps の MP3 で、配信が切れたときは次の配信サーバーでつなぎ直します。ネットワークが切れたときもつなぎ直しを続け、ネットワークが戻ると再び鳴ります。
+
+電源を入れると、前回聴いていた局が鳴ります。KEY3 を使わずに電源ケーブルを抜いて切ったときも同じです。
+
 ### Bluetooth
 
 スマホとつながるのは Bluetooth モードのときだけです。ラジオや停止に切り替えるとスマホを一時停止して切断するため、スマホの音はスマホから出るようになります。KEY1 で戻ると、再び接続します。ラジオや停止のときにスマホからつなぐと、Bluetooth モードに切り替わります。
 
-2回目からは電源を入れると前回つないだスマホに自動でつながります。スマホが近くになくてつながらなかったときは、KEY1 を押すか、スマホからつなぎます。
+電源を入れたときはラジオが鳴り、スマホにはつなぎません。スマホの音楽を流すときは、KEY1 を押して前回つないだスマホにつなぐか、スマホからつなぎます。
 
 受け付けるのは音声のサービス（A2DP / AVRCP）だけで、それ以外の接続要求は拒否します。近くにいれば誰でもペアリングして音を流せる点は、一般的な Bluetooth スピーカーと同じです。
 
 Zero W は Wi-Fi と Bluetooth でアンテナを共有しており、USB オーディオ機器も取り合いになるため、Bluetooth とラジオは同時には鳴らしません。
-
-### ラジオ
-
-[SomaFM](https://somafm.com/)（サンフランシスコの広告のないネットラジオ）の全チャンネルを聴けます（2026年12月時点で51局）。起動時に SomaFM から最新のチャンネル一覧を取得するので、新しい局や季節限定の局も自動で並びます。一覧を取得できないときは `app/radio.py` にある一覧を使います。音は 128kbps の MP3 で、配信が切れたときは次の配信サーバーでつなぎ直します。
-
-ラジオは、前回 KEY3 で電源を切ったときに選んでいた局から始まります。
 
 ### 画面
 
@@ -143,7 +144,7 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 | `app/bluetooth.py` | ペアリングエージェント、AVRCP（曲名の取得と再生の操作） |
 | `app/radio.py` | 局リスト（SomaFM から取得）、mpv の制御 |
 | `alsa/pcm_a2dptap.c` | 再生中の音を表示用に写し取る ALSA プラグイン（音はそのまま通す） |
-| `image/stage-a2dp/00-install/files/install.sh` | インストールの手順。イメージ作成と `deploy.sh` の両方が使う |
+| `image/stage-tuner/00-install/files/install.sh` | インストールの手順。イメージ作成と `deploy.sh` の両方が使う |
 | `case/` | ケース |
 
 - 音声経路に PulseAudio や PipeWire を挟まず ALSA に直接つないでいるため、Zero W でも軽く動作します。オンボードの音声は無効にしてあり、USB オーディオ機器が ALSA のカード0になります。
@@ -155,19 +156,19 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 `deploy.sh` は、手元の作業ツリーをコミット前の変更も含めて SSH で実機に送り、変わったファイルだけを入れ替えてから関係するサービスを再起動します。イメージを作り直す必要はありません。先に SSH を有効にしておきます（[設定ファイル](#設定ファイル)を参照）。
 
 ```sh
-./deploy.sh                    # 送り先は pi@a2dp-usb-bridge.local
+./deploy.sh                    # 送り先は pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # 送り先を指定する場合
 ```
 
-実行すると再生が停止します。ブート設定（`config-a2dp.txt` など）を変えたときは、そのあと本体を再起動すると反映されます。Windows では Git Bash で実行します。
+実行すると再生が停止します。ブート設定（`config-tuner.txt` など）を変えたときは、そのあと本体を再起動すると反映されます。Windows では Git Bash で実行します。
 
 実行のたびに `pi` のパスワードを聞かれます。省くには実機で一度だけ次を実行します。`pi` でログインできる人は誰でも管理者の操作ができるようになるので、開発に使う機器だけにしてください。
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
 ```
 
-元に戻すときは `sudo rm /etc/sudoers.d/a2dp-dev` を実行します。
+元に戻すときは `sudo rm /etc/sudoers.d/tuner-dev` を実行します。
 
 ### イメージを作る
 
@@ -175,7 +176,7 @@ echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/a2dp-dev
 
 `v*` タグを push すると、GitHub Actions（`.github/workflows/build-image.yml`）が pi-gen（32bit 版の `master` ブランチ）と Docker でイメージを作り、Release に `.img.xz` を添付します。
 
-手元で作るときもワークフローと同じ手順です。pi-gen を clone して `image/config` と `image/stage-a2dp` を置き、`app/`・`alsa/`・`systemd/` をステージにコピーしてから `./build-docker.sh` を実行します。
+手元で作るときもワークフローと同じ手順です。pi-gen を clone して `image/config` と `image/stage-tuner` を置き、`app/`・`alsa/`・`systemd/` をステージにコピーしてから `./build-docker.sh` を実行します。
 
 ## ライセンス
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Boot-time setup from the boot-partition config
-# (/boot/firmware/a2dp-usb-bridge.conf). Runs on every boot, before
+# (/boot/firmware/pi-zero-tuner.conf). Runs on every boot, before
 # sshd, and only acts on what the file asks for:
 #
 #   wifi_ssid / wifi_psk  create the Wi-Fi connection on first boot, and
@@ -19,17 +19,17 @@
 # Paths can be overridden through the environment (used by tests).
 set -u
 
-CONF=${A2DP_CONF:-/boot/firmware/a2dp-usb-bridge.conf}
-if [ -z "${A2DP_CONF:-}" ] && [ ! -f "$CONF" ]; then
-    CONF=/boot/a2dp-usb-bridge.conf
+CONF=${TUNER_CONF:-/boot/firmware/pi-zero-tuner.conf}
+if [ -z "${TUNER_CONF:-}" ] && [ ! -f "$CONF" ]; then
+    CONF=/boot/pi-zero-tuner.conf
 fi
-STATE=${A2DP_STATE_DIR:-/var/lib/a2dp-usb-bridge}
-HOSTS=${A2DP_HOSTS:-/etc/hosts}
+STATE=${TUNER_STATE_DIR:-/var/lib/pi-zero-tuner}
+HOSTS=${TUNER_HOSTS:-/etc/hosts}
 # 00- so it is read before any other drop-in: for sshd the first value
 # obtained for an option wins.
-SSHD_DROPIN=${A2DP_SSHD_DROPIN:-/etc/ssh/sshd_config.d/00-a2dp-usb-bridge.conf}
+SSHD_DROPIN=${TUNER_SSHD_DROPIN:-/etc/ssh/sshd_config.d/00-pi-zero-tuner.conf}
 
-log() { echo "a2dp-firstboot: $*"; }
+log() { echo "pi-zero-tuner-firstboot: $*"; }
 
 get() {  # get key -> value (INI; tolerant of spaces and CRLF line ends)
     [ -f "$CONF" ] || return 0
@@ -63,16 +63,16 @@ PSK=$(get wifi_psk)
 if [ -n "$SSID" ] && { [ -n "$PSK" ] || [ "$first_boot" = 1 ]; }; then
     log "configuring Wi-Fi '$SSID'"
     # NetworkManager is the default on current Raspberry Pi OS.
-    nmcli connection delete a2dp-wifi >/dev/null 2>&1 || true
+    nmcli connection delete tuner-wifi >/dev/null 2>&1 || true
     if [ -n "$PSK" ]; then
-        nmcli connection add type wifi con-name a2dp-wifi \
+        nmcli connection add type wifi con-name tuner-wifi \
             ssid "$SSID" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK"
     else
-        nmcli connection add type wifi con-name a2dp-wifi ssid "$SSID"
+        nmcli connection add type wifi con-name tuner-wifi ssid "$SSID"
     fi
     if [ $? -eq 0 ]; then
-        nmcli connection modify a2dp-wifi connection.autoconnect yes
-        nmcli --wait 30 connection up a2dp-wifi || true
+        nmcli connection modify tuner-wifi connection.autoconnect yes
+        nmcli --wait 30 connection up tuner-wifi || true
         # NetworkManager keeps the key (root-only); drop the plain-text
         # copy from the boot partition.
         if [ -n "$PSK" ]; then
@@ -117,7 +117,7 @@ if [ -f "$STATE/password-set" ]; then
 elif [ -n "$LOGIN_HOME" ] && [ -s "$LOGIN_HOME/.ssh/authorized_keys" ]; then
     mkdir -p "$(dirname "$SSHD_DROPIN")"
     printf '%s\n' \
-        "# a2dp-usb-bridge: default password unchanged, keys only" \
+        "# pi-zero-tuner: default password unchanged, keys only" \
         "PasswordAuthentication no" \
         "KbdInteractiveAuthentication no" > "$SSHD_DROPIN"
     ssh_on=1

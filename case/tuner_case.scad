@@ -1,4 +1,4 @@
-// a2dp-usb-bridge case
+// pi-zero-tuner case
 // Raspberry Pi Zero W + Waveshare 1.3inch LCD HAT (240x240, joystick, 3 keys)
 //
 // The HAT stands up as the front panel and the Pi lies flat behind it,

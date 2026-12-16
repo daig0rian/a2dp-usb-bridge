@@ -1,15 +1,15 @@
 [Unit]
-Description=a2dp-usb-bridge boot setup (Wi-Fi / hostname / password / SSH)
+Description=pi-zero-tuner boot setup (Wi-Fi / hostname / password / SSH)
 # Runs every boot: applies what the boot-partition config asks for,
 # blanks secrets in it, and decides whether sshd may run (see
-# /usr/local/sbin/a2dp-firstboot.sh). Ordered before sshd so it never
+# /usr/local/sbin/pi-zero-tuner-firstboot.sh). Ordered before sshd so it never
 # starts with the default password exposed.
 After=NetworkManager.service
 Before=ssh.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/a2dp-firstboot.sh
+ExecStart=/usr/local/sbin/pi-zero-tuner-firstboot.sh
 RemainAfterExit=yes
 
 [Install]

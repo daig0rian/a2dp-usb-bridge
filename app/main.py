@@ -10,7 +10,8 @@ between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
         power off
 
 It starts with the radio, on the station played last: power on, and it
-plays.
+plays. Once stopped for a while (screen_off_after), the screen goes off
+until a button is pressed.
 
 Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
@@ -98,6 +99,7 @@ class App:
         self.volume = cfg["volume"]
         self._volume_lock = threading.Lock()
         self._sound_ready = threading.Event()   # see _init_volume
+        self._pressed_at = time.monotonic()     # last button, see poll_screen
         self.lcd = LCD()
         self.bt = Bluetooth(cfg["bt_name"])
         self.radio = RadioPlayer(cfg["alsa_device"], self.volume)
@@ -168,6 +170,10 @@ class App:
 
     def on_button(self, name):
         log.info("button: %s (mode %s)", name, self.mode)
+        # Any button turns the screen on, before the action: that can take
+        # a moment. The button then does what it always does.
+        self._pressed_at = time.monotonic()
+        self.poll_screen()
         if self.mode == "OFF":
             return
         self._show_press(name)
@@ -277,6 +283,13 @@ class App:
             if self.mode in ("RADIO", "STOP"):
                 self.to_bt()
 
+    def poll_screen(self):
+        # Stopped, nobody needs the light; while playing, the screen is
+        # there to be looked at.
+        idle = time.monotonic() - self._pressed_at
+        self.lcd.set_backlight(self.mode != "STOP"
+                               or idle < self.cfg["screen_off_after"])
+
     # -- main loop -------------------------------------------------------
     def run(self):
         threading.Thread(target=self._init_volume, daemon=True).start()
@@ -287,6 +300,7 @@ class App:
             while True:            # headless: no buttons to watch
                 self.poll_radio()
                 self.poll_bt()
+                self.poll_screen()
                 time.sleep(1)
         GPIO.setmode(GPIO.BCM)
         GPIO.setwarnings(False)
@@ -319,6 +333,7 @@ class App:
                         self.power_off()
             self.poll_radio()
             self.poll_bt()
+            self.poll_screen()
             time.sleep(0.03)
 
 

@@ -20,6 +20,8 @@ User=root
 # back, so the shutdown can be followed there (see lcd.py).
 TTYPath=/dev/tty1
 TTYReset=yes
+# The app turns the backlight off while stopped; turn it back on.
+ExecStopPost=-/bin/sh -c 'echo 0 > /sys/class/backlight/fb_st7789v/bl_power'
 # /run/pi-zero-tuner for mpv's IPC socket (see radio.py).
 RuntimeDirectory=pi-zero-tuner
 RuntimeDirectoryMode=0700

@@ -32,6 +32,9 @@ except ImportError as exc:  # pragma: no cover - dev machine path
 
 WIDTH = HEIGHT = 240
 DRIVER = "fb_st7789v"
+# On or off only, no levels: 0 = on, 4 = off. systemd turns it back on when
+# the app ends (ExecStopPost= in pi-zero-tuner.service).
+BACKLIGHT = "/sys/class/backlight/%s/bl_power" % DRIVER
 CONSOLE = "/dev/tty1"
 KDSETMODE, KD_GRAPHICS = 0x4B3A, 1          # linux/kd.h
 
@@ -48,6 +51,7 @@ def _find_framebuffer():
 class LCD:
     def __init__(self):
         self.ok = False
+        self._backlight = None      # unknown until set the first time
         if not _LIBS:
             return
         try:
@@ -70,6 +74,20 @@ class LCD:
             fcntl.ioctl(fd, KDSETMODE, KD_GRAPHICS)
         finally:
             os.close(fd)
+
+    def set_backlight(self, on):
+        """Turn the backlight on or off; cheap to call when it already is."""
+        if not self.ok or on == self._backlight:
+            return
+        # Not tried again on every call if it fails.
+        self._backlight = on
+        log.info("screen: %s", "on" if on else "off")
+        try:
+            with open(BACKLIGHT, "w") as fh:
+                fh.write("0" if on else "4")
+        except OSError:
+            log.exception("cannot turn the backlight %s",
+                          "on" if on else "off")
 
     def blit(self, x, y, pixels):
         """Show a 2-D numpy array of RGB565 pixels at (x, y)."""

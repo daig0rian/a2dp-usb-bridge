@@ -8,6 +8,8 @@ also works with an untouched config file.
 import configparser
 import logging
 import os
+import re
+import unicodedata
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +27,21 @@ DEFAULTS = {
     "bt_name": "pi-zero-tuner",
     "volume": "80",          # percent, at start-up
     "alsa_device": "default",  # mpv --audio-device=alsa/<this>
+    "screen_off_after": "3m",  # once stopped; see _duration
 }
+
+_UNITS = {"s": 1, "m": 60, "h": 3600}
+
+
+def _duration(text):
+    """Seconds in "30s", "3m" or "1h"; None for anything else. A unit is a
+    must: a bare "3" could be meant as seconds or as minutes. Full-width
+    characters, as typed with a Japanese input method, count too."""
+    match = re.fullmatch(r"\s*(\d+)\s*([smh])\s*",
+                         unicodedata.normalize("NFKC", text), re.I)
+    if not match:
+        return None
+    return int(match.group(1)) * _UNITS[match.group(2).lower()]
 
 
 def load(path=None):
@@ -58,4 +74,10 @@ def load(path=None):
         cfg["volume"] = max(0, min(100, int(cfg["volume"])))
     except ValueError:
         cfg["volume"] = 80
+    seconds = _duration(cfg["screen_off_after"])
+    if seconds is None:
+        log.warning("screen_off_after: %r is not like 30s, 3m or 1h; "
+                    "using 3m", cfg["screen_off_after"])
+        seconds = _duration(DEFAULTS["screen_off_after"])
+    cfg["screen_off_after"] = seconds
     return cfg

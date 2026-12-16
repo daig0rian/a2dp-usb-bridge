@@ -24,7 +24,8 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 - **Bluetooth input.** Now and then, play your phone's music through the
   same amp.
 - **A case that looks like audio gear.** Print it on a 3D printer: screen
-  and buttons on the front, cables at the back.
+  and buttons on the front, cables at the back. For a Pi Zero WH, whose
+  header is already on, there is a flat case too.
 - **Lightweight.** Runs on a single Raspberry Pi Zero W.
 
 ## What you need
@@ -168,6 +169,27 @@ It is designed in OpenSCAD, and its dimensions are parameters.
 
 Print settings, assembly and adjustments are in
 [case/README.md](case/README.md) (in Japanese).
+
+### Stacked case, for a Pi Zero WH
+
+![The stacked case, assembled](case/images/stack_assembly.png)
+
+The case above needs the Pi's header replaced with a right-angle one. A
+Pi Zero WH comes with a straight header soldered on, and taking it off is
+hard: even with a desoldering iron, it is easy to lift a pad and ruin the
+board. For a Pi Zero WH there is a case that keeps the HAT stacked on the
+Pi, as it plugs in.
+
+- Lies flat, screen on top, cables at the back. 70 × 35 × 24.0 mm.
+- A base and a lid, and no screws. The Pi is held to the base and the HAT to
+  the lid by printed clips through their mounting holes. Closing the lid
+  plugs the HAT onto the Pi's header, and the header holds the lid shut.
+- Printed parts: base, lid, eight clips, three keys and a joystick cap, with
+  no supports. About 1 h 7 min and 20 g of PLA on a Prusa MINI with input
+  shaper. The keys, the joystick cap and the fit test plate are the same as
+  the other case's.
+
+See [case/README.stack.md](case/README.stack.md) (in Japanese).
 
 ## Limitations
 

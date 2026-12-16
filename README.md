@@ -6,7 +6,7 @@ A '90s-style internet radio tuner for your amp, built with a
 Raspberry Pi Zero W + Waveshare LCD HAT. It plays SomaFM with no phone
 needed, and takes your phone's music over Bluetooth too.
 
-<!-- Photo of the device in use goes here. -->
+![pi-zero-tuner on top of an amp, playing internet radio](images/tuner.jpg)
 
 Write the image to an SD card, put your Wi-Fi details in a text file on it,
 connect it to your amp and power on, and the radio plays. To play from your

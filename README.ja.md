@@ -4,7 +4,7 @@
 
 Raspberry Pi Zero W + Waveshare LCD HAT で作る、アンプにつなぐ90年代風のネットラジオチューナーです。スマホなしで SomaFM を聴けて、スマホの音楽も Bluetooth で流せます。
 
-<!-- 稼働中の実機の写真をここに入れる -->
+![アンプの上でネットラジオを再生する pi-zero-tuner](images/tuner.jpg)
 
 SD カードにイメージを書き込み、テキストファイルに Wi-Fi の設定を書きます。アンプにつないで電源を入れると、ラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。
 

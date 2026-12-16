@@ -30,7 +30,7 @@ SD カードにイメージを書き込み、テキストファイルに Wi-Fi �
 
 1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager などで microSD カードに書き込みます。Imager の「OS のカスタマイズ」で入れた設定は使われず、次の手順で書く設定ファイルを使います。
-3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
+3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。画面の表示を日本語にするときは、`language` を `ja` にします（既定は英語）。
 4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。初回起動では、設定が終わると1度だけ自動で再起動します。
 5. 起動が終わるとラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。PIN は不要です。
 
@@ -47,6 +47,7 @@ boot パーティションの `pi-zero-tuner.conf` には、次の項目があ�
 | `bt_name` | スマホに表示される名前（既定 `pi-zero-tuner`） |
 | `volume` | 起動時の音量、0〜100（既定 `80`） |
 | `alsa_device` | ラジオの出力先の ALSA デバイス（既定 `default`） |
+| `language` | 画面の言語。`ja` で日本語、`en` で英語（既定 `en`） |
 | `screen_off_after` | 停止してから画面を消すまでの時間（既定 `3m`）。`30s`・`3m`・`1h` のように、秒（s）・分（m）・時間（h）で書く |
 
 - `wifi_psk` と `password` は、SD カードに平文で残さないため、反映したあと設定ファイルから自動で削除されます。Wi-Fi のパスワードは root だけが読める場所に保存されます。

@@ -28,7 +28,10 @@ DEFAULTS = {
     "volume": "80",          # percent, at start-up
     "alsa_device": "default",  # mpv --audio-device=alsa/<this>
     "screen_off_after": "3m",  # once stopped; see _duration
+    "language": "en",        # of the screen, one of LANGUAGES
 }
+
+LANGUAGES = ("en", "ja")
 
 _UNITS = {"s": 1, "m": 60, "h": 3600}
 
@@ -80,4 +83,11 @@ def load(path=None):
                     "using 3m", cfg["screen_off_after"])
         seconds = _duration(DEFAULTS["screen_off_after"])
     cfg["screen_off_after"] = seconds
+    # Full-width, as typed with a Japanese input method, counts too.
+    language = unicodedata.normalize("NFKC", cfg["language"]).lower()
+    if language not in LANGUAGES:
+        log.warning("language: %r is not %s; using en", cfg["language"],
+                    " or ".join(LANGUAGES))
+        language = DEFAULTS["language"]
+    cfg["language"] = language
     return cfg

@@ -41,6 +41,32 @@ PINS = {
 }
 POWER_OFF_HOLD = 3            # seconds KEY3 is held down to power off
 
+# What the screen says, in the config file's language (config.LANGUAGES).
+TEXT = {
+    "en": {
+        "powering_off": "Powering off",
+        "stopped": "Stopped",
+        "stop_keys": "KEY1=Radio\nKEY2=BT",
+        "connecting": "Connecting",
+        "retrying": "Reconnecting",
+        "radio_stopped": "Stopped",
+        "phone_idle": "%s\nConnected",      # the phone's name
+        "unpaired": "Ready to pair",
+        "not_connected": "Not connected",
+    },
+    "ja": {
+        "powering_off": "電源を切ります",
+        "stopped": "停止中",
+        "stop_keys": "KEY1=ラジオ\nKEY2=BT",
+        "connecting": "接続中",
+        "retrying": "再接続待ち",
+        "radio_stopped": "停止",
+        "phone_idle": "%s\n待機中",
+        "unpaired": "ペアリング待ち",
+        "not_connected": "接続待ち",
+    },
+}
+
 try:
     import RPi.GPIO as GPIO
     _GPIO = True
@@ -95,6 +121,7 @@ def wait_for_sound_card():
 class App:
     def __init__(self, cfg):
         self.cfg = cfg
+        self.text = TEXT[cfg["language"]]
         self.mode = "RADIO"         # BT | RADIO | STOP | OFF
         self.volume = cfg["volume"]
         self._volume_lock = threading.Lock()
@@ -225,10 +252,11 @@ class App:
             return self._radio_view()
         if self.mode == "BT":
             return self._bt_view()
+        text = self.text
         if self.mode == "OFF":
-            return View("OFF", "stopped", "電源を切ります",
+            return View("OFF", "stopped", text["powering_off"],
                         volume=self.volume)
-        return View("STOP", "stopped", "停止中", "KEY1=ラジオ\nKEY2=BT",
+        return View("STOP", "stopped", text["stopped"], text["stop_keys"],
                     volume=self.volume)
 
     def _radio_view(self):
@@ -242,8 +270,10 @@ class App:
                 "%g kHz" % round(rate / 1000, 1) if rate else ""))
             return View("RADIO", state, title, info, int(radio.elapsed),
                         self.volume)
-        info = {"connecting": "接続中",
-                "retrying": "再接続待ち"}.get(state, "停止")
+        text = self.text
+        info = {"connecting": text["connecting"],
+                "retrying": text["retrying"]}.get(state,
+                                                  text["radio_stopped"])
         return View("RADIO",
                     "busy" if state in ("connecting", "retrying")
                     else "stopped", title, info, volume=self.volume)
@@ -257,15 +287,16 @@ class App:
                         bt.device_name,
                         None if elapsed is None else int(elapsed),
                         self.volume)
+        text = self.text
         state = "stopped"
         if bt.device_name:
-            info = "%s\n待機中" % bt.device_name
+            info = text["phone_idle"] % bt.device_name
         elif not bt.paired:
-            info = "ペアリング待ち"
+            info = text["unpaired"]
         elif bt.connecting:
-            state, info = "busy", "接続中"
+            state, info = "busy", text["connecting"]
         else:
-            info = "接続待ち"
+            info = text["not_connected"]
         return View("BT", state, self.cfg["bt_name"], info,
                     volume=self.volume)
 

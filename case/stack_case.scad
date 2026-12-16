@@ -3,24 +3,25 @@
 //
 // For a Pi Zero with the usual straight 2x20 header (a Pi Zero WH, or one
 // you soldered a header to): the HAT stays stacked on the Pi, as it plugs
-// in, and the case lies flat with the screen on top. No screws.
+// in, and the case lies flat with the screen on top.
 //
-//   base    floor and walls: standoffs the Pi is clipped to, openings for
+//   base    floor and walls: standoffs the Pi is screwed to, openings for
 //           the micro-USB ports (and mini-HDMI if wanted) and the microSD
-//           card, floor vents; tongues along its rim. Printed floor down
+//           card, floor vents; a tongue round its rim. Printed floor down
 //   lid     the front panel (LCD window, joystick hole, 3 key holes) and
-//           the top of the walls; the HAT is clipped to its 4 posts.
+//           the walls down to the seam, fitting over the base's tongue
+//           like a cap; the HAT is screwed to its 4 posts from inside.
 //           Printed front panel down
-//   clips   8 pins with a head: through a board's mounting hole into a
-//           socket in a post (lid, HAT) or a standoff (base, Pi), held by
-//           friction. The head holds the board
+// The boards are held by 8 small self-tapping screws (2.2 x 5.5 mm) through
+// their mounting holes, into pilot holes in the posts and the standoffs.
 //   keys    3 plungers (flange inside the front panel, press the HAT keys)
 //   joycap  cap that presses onto the joystick's 1.83 mm square stem
 //
-// Closing the lid plugs the HAT, clipped to it, onto the Pi's header, and
+// Closing the lid plugs the HAT, screwed to it, onto the Pi's header, and
 // the header holds the lid shut. Opening it pulls the HAT off again. Before
-// the header's pins reach the HAT's socket, the base's tongues are already
-// in the slots inside the lid's walls, which line the boards up.
+// the header's pins reach the HAT's socket, the base's tongue is already
+// in the rebate inside the lid's walls, all the way round, which lines the
+// boards up. The lid sits down on the base's rim: the seam is shut.
 //
 // Coordinates: the Pi's own (its microSD end at x = 0, the edge with the
 // micro-USB ports at y = 0, the header along y = 26.5), z up from the
@@ -28,7 +29,7 @@
 // way: on_hat() only lifts it to its place.
 //
 // Select what to render with -D 'part="..."':
-//   assembly | exploded | section | base | lid | clips | pin_test |
+//   assembly | exploded | section | base | lid | screw_test |
 //   keys | joycap | joycap_test | fit_test | plate | check
 // keys, joycap, joycap_test and fit_test are the same parts as
 // tuner_case.scad's (hat.scad).
@@ -44,50 +45,49 @@ include <hat.scad>
 /* ---------- the header ---------- */
 // Pi PCB top -> HAT PCB bottom with the HAT pushed all the way onto the
 // Pi's header (its socket on the header's insulator): measured 8.9x mm.
+// The lid holds the HAT this far over the Pi when it sits on the base, so
+// a little over the measured gap: less, and the header bottoms out before
+// the lid is down.
 stack_gap    = 9.0;
 hdr_insul    = 2.5;   // header's insulator on the Pi
 hdr_pin_up   = 6.0;   // its pins above the insulator: the lid is this far open
                       // when they reach the HAT's socket
 hdr_tail     = 3.0;   // tails below the insulator (through the Pi)
 
-/* ---------- clips ---------- */
-// The boards are held by friction only: a clip's pin goes through the
-// board's mounting hole into a socket drawn pin_fit over it. Small holes
-// print a little undersize, so that comes out a press fit; pin_test prints
-// sockets with pin_test_fits to find yours. The clips must hold the boards
-// harder than the header holds the HAT, or opening the lid pulls a board
-// off its clips.
-pin_d      = 2.4;   // through the boards' 2.75 mm holes
-pin_fit    = 0.15;
-pin_test_fits = [0.05, 0.10, 0.15, 0.20, 0.25];   // 1..5 notches
-pin_insert = 3.0;   // pin length inside its socket
-pin_tip    = 0.4;   // chamfer at the pin's tip and the socket's mouth
-clip_d     = 5.0;   // head
-clip_h     = 2.0;
-clip_pin   = hat_t + pin_insert;   // the same clip for both boards
-assert(pin_d <= board_hole_d - 0.3, "pins too thick for the boards' mounting holes");
+/* ---------- screws ---------- */
+// 8 pan-head self-tapping screws, 2.2 mm x 5.5 mm: 4 hold the Pi to the
+// base's standoffs from above, 4 the HAT to the lid's posts from under it,
+// their heads between the boards. They cut their own thread in a pilot
+// hole; screw_test prints pilot holes with screw_test_pilots to find yours.
+screw_d     = 2.2;   // nominal (thread) diameter
+screw_len   = 5.5;   // under the head
+screw_head  = [4.2, 1.8];   // pan head: diameter, height (room left between the boards)
+screw_pilot = 1.8;   // pilot hole for screw_d in PLA / PETG
+screw_test_pilots = [1.6, 1.7, 1.8, 1.9, 2.0];   // 1..5 notches
+screw_engage = 3.0;  // shortest thread length wanted in the plastic
+screw_skin  = 0.8;   // plastic left in front of a screw's tip
+assert(screw_d <= board_hole_d - 0.2, "screws too thick for the boards' mounting holes");
 
 /* ---------- base ---------- */
 floor_t    = 2.0;
 standoff_d = 5.5;
 standoff_h = 4.6;   // clears the header's solder tails under the Pi
 seam_above_pi = 5.0;   // the seam (base | lid) above the Pi PCB top
-seam_gap   = 0.2;   // nominal: the header bottoms out before the seam does
 floor_vents = true;
 edge_ch    = 0.6;   // 45 deg chamfer round the bottom and the top
 
-// Tongues: 6 short pieces of the base's wall, carried on past the seam on
-// its inner side, into slots inside the lid's walls. They are tall enough
-// to be in before the header's pins reach the HAT's socket.
-lip_t      = 0.8;   // tongue thickness
-lip_clr    = 0.25;  // tongue -> slot clearance
+// The tongue: the inner part of the base's wall, carried on past the seam
+// all the way round, into a rebate inside the lid's walls (the lid's walls
+// are thinner there, outside it). It is tall enough to be in before the
+// header's pins reach the HAT's socket. A gap in it takes a key in the
+// lid's rebate, off the middle of the y = 0 side, so the lid only goes on
+// the right way round (turned, the HAT's socket would come down on the
+// micro-USB ports).
+lip_t      = 0.9;   // tongue thickness
+lip_clr    = 0.2;   // tongue -> rebate clearance
 lip_h      = hdr_pin_up + lip_t + 1.2;   // above the seam
-lip_len    = 14;
-// on the long walls (y = 0 and y = 30 sides), centres: off the middle, so
-// the lid only goes on the right way round (turned, the HAT's socket would
-// come down on the micro-USB ports)
-lip_x      = [15, 46];
-lip_y      = [15];       // on the short walls, centres
+orient_x   = 12;    // the key: its middle along the y = 0 side
+orient_w   = 4;     //   and the gap's width
 
 /* ---------- derived ---------- */
 pi_z    = floor_t + standoff_h;      // Pi PCB bottom
@@ -97,7 +97,6 @@ module on_hat() translate([0, 0, hat_z]) children();
 top_z   = hat_z + top_w;             // front panel outer face
 under_z = hat_z + under_w;           // its inner face
 seam_z  = pi_top + seam_above_pi;    // base top
-lid_z0  = seam_z + seam_gap;         // lid wall bottom
 
 in0  = [-board_gap, -board_gap];
 in1  = [pcb_w + board_gap, pcb_h + board_gap];
@@ -106,24 +105,33 @@ out1 = in1 + [wall, wall];
 r_in  = pcb_r + board_gap;
 r_out = r_in + wall;
 
-slot_t   = lip_t + lip_clr;
-slot_top = seam_z + lip_h + 0.3;     // the tongues never bottom out
+slot_t   = lip_t + lip_clr;          // the rebate
+slot_top = seam_z + lip_h + 0.3;     // the tongue never bottoms out
 usb_top  = pi_top + usb_rcpt[1] + usb_margin;
 sd_c     = pi_top + 0.9;             // microSD card's middle, above the base
 sd_scoop = 7;                        // fingernail scoop round the card
 
-assert(wall - slot_t >= 0.8, "lid wall at the slots too thin: thicken wall or thin the tongues");
-assert(slot_top <= under_z - 0.6, "tongues too tall for the lid: lower lip_h or seam_above_pi");
+assert(wall - slot_t >= 0.8, "lid wall at the rebate too thin: thicken wall or thin the tongue");
+assert(slot_top <= under_z - 0.6, "tongue too tall for the lid: lower lip_h or seam_above_pi");
 assert(seam_z - usb_top >= 1.2, "base wall over the micro-USB openings too thin: raise seam_above_pi");
 assert(seam_z - (sd_c + sd_scoop / 2) >= 0.4, "microSD scoop reaches the seam: raise seam_above_pi");
-assert(pi_top + clip_h + 1 <= hat_z - clip_h, "the clips' heads meet between the boards");
-assert(pi_z - (clip_pin - pi_t) - 0.3 >= 0.6, "standoffs too short for the clips' pins");
-assert(top_w - (hat_top + pin_insert + 0.3) >= 0.8, "posts too short for the clips' pins");
+// thread length in the standoffs and the posts, and room for it
+pi_screw   = screw_len - pi_t;
+pi_hole    = standoff_h + floor_t - screw_skin;
+post_screw = screw_len - hat_t;
+post_hole  = top_w - screw_skin - hat_top;
+assert(pi_top + screw_head[1] + 1 <= hat_z - screw_head[1], "the screws' heads meet between the boards");
+assert(pi_screw >= screw_engage && pi_screw + 0.3 <= pi_hole,
+       str("screws wrong length for the standoffs: ", screw_len, " mm; ",
+           pi_t + screw_engage, " to ", pi_t + pi_hole - 0.3, " fits"));
+assert(post_screw >= screw_engage && post_screw + 0.3 <= post_hole,
+       str("screws wrong length for the posts: ", screw_len, " mm; ",
+           hat_t + screw_engage, " to ", hat_t + post_hole - 0.3, " fits"));
 
 echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1], " x ", top_z, " mm"));
 echo(str("Pi bottom z=", pi_z, "  HAT bottom z=", hat_z, "  seam z=", seam_z,
-         "  tongues ", lip_h, " mm: in ", lip_h - lip_t - seam_gap - hdr_pin_up,
-         " mm (past their chamfer) when the header's pins reach the socket"));
+         "  tongue ", lip_h, " mm: in ", lip_h - lip_t - hdr_pin_up,
+         " mm (past its chamfer) when the header's pins reach the socket"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", hat_top + joy_stem_top + joycap_top_t - top_w, " mm proud"));
 
@@ -136,32 +144,22 @@ module outside(z0, z1, bot = false, top = false) hull() {
 }
 module inside(z0, z1) rrect(in0, in1, r_in, z0, z1);
 
-// The tongues, each as a box against the inside of the wall: d thick (out
-// from the wall's inner face), e longer at each end, from z0 to z1.
-module tongue_boxes(d, e, z0, z1) {
-    for (x = lip_x) {
-        translate([x - lip_len / 2 - e, in0[1] - d, z0]) cube([lip_len + 2 * e, d, z1 - z0]);
-        translate([x - lip_len / 2 - e, in1[1], z0]) cube([lip_len + 2 * e, d, z1 - z0]);
+// the tongue, its outer top edge chamfered to lead it in, with the gap for
+// the lid's key
+module tongue() difference() {
+    hull() {
+        rrect(in0 - [lip_t, lip_t], in1 + [lip_t, lip_t], r_in + lip_t,
+              seam_z - 0.01, seam_z + lip_h - lip_t);
+        rrect(in0 - [0.01, 0.01], in1 + [0.01, 0.01], r_in + 0.01, seam_z - 0.01, seam_z + lip_h);
     }
-    for (y = lip_y) {
-        translate([in0[0] - d, y - lip_len / 2 - e, z0]) cube([d, lip_len + 2 * e, z1 - z0]);
-        translate([in1[0], y - lip_len / 2 - e, z0]) cube([d, lip_len + 2 * e, z1 - z0]);
-    }
+    inside(seam_z - 1, seam_z + lip_h + 1);
+    translate([orient_x - orient_w / 2, in0[1] - 5, seam_z]) cube([orient_w, 6, lip_h + 1]);
 }
-// the tongues themselves, their outer top edge chamfered to lead them in
-module tongues() {
-    for (x = lip_x, s = [0, 1]) hull() {
-        y0 = s == 0 ? in0[1] - lip_t : in1[1];
-        yi = s == 0 ? in0[1] - 0.01 : in1[1];
-        translate([x - lip_len / 2, y0, seam_z - 0.01]) cube([lip_len, lip_t, lip_h - lip_t + 0.01]);
-        translate([x - lip_len / 2, yi, seam_z - 0.01]) cube([lip_len, 0.01, lip_h + 0.01]);
-    }
-    for (y = lip_y, s = [0, 1]) hull() {
-        x0 = s == 0 ? in0[0] - lip_t : in1[0];
-        xi = s == 0 ? in0[0] - 0.01 : in1[0];
-        translate([x0, y - lip_len / 2, seam_z - 0.01]) cube([lip_t, lip_len, lip_h - lip_t + 0.01]);
-        translate([xi, y - lip_len / 2, seam_z - 0.01]) cube([0.01, lip_len, lip_h + 0.01]);
-    }
+// the lid's rebate, less the key
+module rebate() difference() {
+    rrect(in0 - [slot_t, slot_t], in1 + [slot_t, slot_t], r_in + slot_t, seam_z - 1, slot_top);
+    translate([orient_x - orient_w / 2 + lip_clr, in0[1] - slot_t - 1, seam_z - 2])
+        cube([orient_w - 2 * lip_clr, slot_t + 1, slot_top - seam_z + 2]);
 }
 
 /* ================= openings ================= */
@@ -191,25 +189,18 @@ module pry_notches() {
     translate([out1[0] - d, pcb_h / 2 - w / 2, seam_z - h]) cube([d + 1, w, h + 1]);
 }
 
-/* ================= pins and sockets ================= */
-// Pins point up from z = 0; sockets go up from z = 0 (their mouth).
-module pin(len) {
-    cylinder(d = pin_d, h = len - pin_tip + 0.01);
-    translate([0, 0, len - pin_tip]) cylinder(d1 = pin_d, d2 = pin_d - 2 * pin_tip, h = pin_tip);
+/* ================= screws ================= */
+// pointing up from z = 0, the head below (shank = false: the head only;
+// the shank cuts into the pilot hole)
+module screw(shank = true) {
+    color("silver") translate([0, 0, -screw_head[1] + chk])
+        cylinder(d = screw_head[0] - 2 * chk, h = screw_head[1] - 2 * chk);
+    if (shank) color("silver") cylinder(d = screw_d, h = screw_len);
 }
-module pin_socket(depth, fit = pin_fit) {
-    d = pin_d + fit;
-    translate([0, 0, -0.01]) cylinder(d = d, h = depth + 0.01);
-    translate([0, 0, -0.01]) cylinder(d1 = d + 2 * pin_tip, d2 = d, h = pin_tip + 0.01);
-}
-module clip() {
-    cylinder(d = clip_d, h = clip_h);
-    translate([0, 0, clip_h - 0.01]) pin(clip_pin + 0.01);
-}
-// in place: the HAT's under it (pins up into the lid's posts), the Pi's on
-// it (pins down into the base's standoffs)
-module hat_clips() for (h = holes) translate([h[0], h[1], hat_z - clip_h]) clip();
-module pi_clips()  for (h = holes) translate([h[0], h[1], pi_top + clip_h]) mirror([0, 0, 1]) clip();
+// in place: the HAT's under it (up into the lid's posts), the Pi's on it
+// (down into the base's standoffs)
+module hat_screws(shank = true) for (h = holes) translate([h[0], h[1], hat_z]) screw(shank);
+module pi_screws(shank = true)  for (h = holes) translate([h[0], h[1], pi_top]) mirror([0, 0, 1]) screw(shank);
 
 /* ================= base ================= */
 module base() {
@@ -221,12 +212,11 @@ module base() {
             }
             for (h = holes) translate([h[0], h[1], floor_t - 0.01])
                 cylinder(d = standoff_d, h = standoff_h + 0.01);
-            tongues();
+            tongue();
         }
-        // the Pi's clips' sockets, in the standoffs (the Pi is thinner
-        // than the HAT, so its clips' pins go in further)
-        for (h = holes) translate([h[0], h[1], pi_z]) mirror([0, 0, 1])
-            pin_socket(clip_pin - pi_t + 0.3);
+        // pilot holes for the Pi's screws, in the standoffs
+        for (h = holes) translate([h[0], h[1], pi_z - pi_hole])
+            cylinder(d = screw_pilot, h = pi_hole + 0.01);
         ports();
         pry_notches();
         if (floor_vents)
@@ -236,42 +226,44 @@ module base() {
 
 /* ================= lid ================= */
 // Inside, the lid is nowhere narrower than the HAT, which goes in from its
-// open end, and the slots for the tongues make it wider. Printed front
-// panel down, the walls go straight up and the slots are open at the top,
+// open end, and the rebate for the tongue makes it wider. Printed front
+// panel down, the walls go straight up and the rebate is open at the top,
 // so nothing overhangs.
 module lid() {
     difference() {
         union() {
             difference() {
-                outside(lid_z0, top_z, top = true);
-                inside(lid_z0 - 1, under_z);
+                outside(seam_z, top_z, top = true);
+                inside(seam_z - 1, under_z);
             }
-            on_hat() panel_inside();   // posts the HAT is clipped to, bezel
+            on_hat() panel_inside();   // posts the HAT is screwed to, bezel
         }
         on_hat() {
             panel_cuts();
-            for (h = holes) translate([h[0], h[1], hat_top]) pin_socket(pin_insert + 0.3);
+            for (h = holes) translate([h[0], h[1], hat_top - 0.01])
+                cylinder(d = screw_pilot, h = post_hole + 0.01);
         }
-        tongue_boxes(slot_t, lip_clr, lid_z0 - 1, slot_top);
+        rebate();
         ports();   // only the mini-HDMI opening, if it is open, comes up this far
     }
 }
 
-/* ================= pin test ================= */
-// A bar of sockets drawn with pin_test_fits (1..5 notches on the front
-// edge). Push a clip's pin into each and set pin_fit to the one that holds
-// firmly but still goes in by hand.
-module pin_test() {
-    n = len(pin_test_fits);
+/* ================= screw test ================= */
+// A bar of pilot holes drawn with screw_test_pilots (1..5 notches on its
+// side), printed upright like the posts and the standoffs. Drive a screw
+// into each and set screw_pilot to the one it goes into firmly without
+// splitting the plastic.
+module screw_test() {
+    n = len(screw_test_pilots);
     pitch = 8;
-    h = pin_insert + 0.3 + 1.0;
+    h = post_hole + 1;
     difference() {
-        rrect([-4, -3.25], [(n - 1) * pitch + 4, 3.25], 1.5, 0, h);
+        translate([-4, -3.5, 0]) cube([(n - 1) * pitch + 8, 7, h]);
         for (i = [0 : n - 1]) {
-            translate([i * pitch, 0, h]) mirror([0, 0, 1]) pin_socket(pin_insert + 0.3, pin_test_fits[i]);
+            translate([i * pitch, 0, 1]) cylinder(d = screw_test_pilots[i], h = h);
             for (j = [0 : i])
-                translate([i * pitch + (j - i / 2) * 1.2 - 0.35, -3.26, h - 0.8])
-                    cube([0.7, 0.5, 1]);
+                translate([i * pitch + (j - i / 2) * 1.2 - 0.35, -3.51, h - 1.5])
+                    cube([0.7, 0.5, 1.6]);
         }
     }
 }
@@ -292,9 +284,9 @@ module small_parts() on_hat() small_parts_hat();
 // what goes with the lid, and with the base
 module lid_side(alpha = 1) {
     color(cover_col, alpha) render() lid();
-    hat(); color(part_col) hat_clips(); color(part_col) small_parts();
+    hat(); hat_screws(); color(part_col) small_parts();
 }
-module base_side() { color(tray_col) render() base(); pi_zero(); color(part_col) pi_clips(); }
+module base_side() { color(tray_col) render() base(); pi_zero(); pi_screws(); }
 
 module assembly(explode = 0, lid_alpha = 0.55) {
     base_side();
@@ -302,7 +294,7 @@ module assembly(explode = 0, lid_alpha = 0.55) {
 }
 
 // Cut along y-z at section_x (by default through the keys; at holes[0][0]
-// through the clips), keeping the part beyond it (x > section_x).
+// through the screws), keeping the part beyond it (x > section_x).
 section_x = key_x;
 module section() {
     module half() intersection() {
@@ -311,7 +303,8 @@ module section() {
     }
     color(tray_col)    render() half() base();
     color("#9ca3af")   render() half() lid();
-    color(part_col)    render() half() { small_parts(); hat_clips(); pi_clips(); }
+    color(part_col)    render() half() small_parts();
+    render() half() { hat_screws(); pi_screws(); }
     color("green")     render() half() pi_zero();
     color("royalblue") render() half() hat();
 }
@@ -321,16 +314,13 @@ module section() {
 module base_print()  { color(tray_col) render() base(); }                   // floor down
 module lid_print()   { color(cover_col) render()
                            translate([0, 0, top_z]) mirror([0, 0, 1]) lid(); } // front panel down
-module clips_print() color(part_col) for (i = [0 : 7])                     // head down
-    translate([(i % 4) * (clip_d + 3), floor(i / 4) * (clip_d + 3), 0]) clip();
 
 module plate() {
     base_print();
     translate([0, 45, 0]) lid_print();
     translate([85, 5, 0]) keys_print();
     translate([85, 20, 0]) joycap_print();
-    translate([85, 35, 0]) clips_print();
-    translate([85, 60, 0]) color(part_col) pin_test();
+    translate([85, 40, 0]) color(part_col) screw_test();
 }
 
 if (part == "assembly")      assembly();
@@ -338,8 +328,7 @@ else if (part == "exploded") assembly(explode = 25, lid_alpha = 1);
 else if (part == "section")  section();
 else if (part == "base")     base_print();
 else if (part == "lid")      lid_print();
-else if (part == "clips")    clips_print();
-else if (part == "pin_test") color(part_col) pin_test();
+else if (part == "screw_test") color(part_col) screw_test();
 else if (part == "keys")     keys_print();
 else if (part == "joycap")   joycap_print();
 else if (part == "joycap_test") joycap_test_print();
@@ -349,11 +338,11 @@ else if (part == "check")    {
                                  // the shells against everything inside them
                                  intersection() {
                                      union() { base(); lid(); }
-                                     union() { pi_zero(); hat(); small_parts(); hat_clips(); pi_clips(); }
+                                     union() { pi_zero(); hat(); small_parts(); hat_screws(false); pi_screws(false); }
                                  }
                                  // the loose parts against the boards
                                  intersection() {
-                                     union() { small_parts(); hat_clips(); pi_clips(); }
+                                     union() { small_parts(); hat_screws(); pi_screws(); }
                                      union() { pi_zero(); hat(); }
                                  }
                                  // the HAT goes into the lid from its open end (the keys
@@ -374,10 +363,10 @@ else if (part == "check")    {
                                  }
                                  // the lid, with the HAT on it, shut and on its way shut
                                  intersection() {
-                                     union() for (t = [0 : 2 : lip_h + 2]) translate([0, 0, t]) {
-                                         lid(); on_hat() lcd_hat(); hat_clips();
+                                     union() for (t = [0.02 : 2 : lip_h + 2]) translate([0, 0, t]) {
+                                         lid(); on_hat() lcd_hat(); hat_screws(false);
                                      }
-                                     union() { base(); pi_zero(); pi_clips(); }
+                                     union() { base(); pi_zero(); pi_screws(false); }
                                  }
                                  // a micro-USB plug goes straight in through the wall
                                  intersection() {

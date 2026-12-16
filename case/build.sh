@@ -36,7 +36,7 @@ for p in tray cover keys joycap joycap_test spacers screw_test fit_test; do
 done
 # the stacked case's own parts (its keys, joystick cap and fit test plate
 # are the ones above)
-for p in base lid clips pin_test; do
+for p in base lid screw_test; do
     stl stack_case.scad "stack_$p" "$p"
 done
 
@@ -70,7 +70,7 @@ view stack_assembly assembly "-30,150,120,32,15,12"     # from the front
 view stack_back     assembly "110,-110,90,32,15,12"     # from the back
 view stack_exploded exploded "-30,160,130,32,15,20"
 # cut along y-z, seen from the x = 0 end (front on the left): through the
-# keys, and through the clips
+# keys, and through the screws
 png stack_section section "33,15,12,90,0,-90,85" --projection=o
 png stack_joint   section "33,15,12,90,0,-90,85" --projection=o -D section_x=3.5
 view stack_lid      lid      "-40,-60,90,32,15,5"

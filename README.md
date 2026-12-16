@@ -181,11 +181,12 @@ board. For a Pi Zero WH there is a case that keeps the HAT stacked on the
 Pi, as it plugs in.
 
 - Lies flat, screen on top, cables at the back. 70 × 35 × 24.0 mm.
-- A base and a lid, and no screws. The Pi is held to the base and the HAT to
-  the lid by printed clips through their mounting holes. Closing the lid
-  plugs the HAT onto the Pi's header, and the header holds the lid shut.
-- Printed parts: base, lid, eight clips, three keys and a joystick cap, with
-  no supports. About 1 h 7 min and 20 g of PLA on a Prusa MINI with input
+- A base and a lid that fits over it like a cap, all the way round. The Pi
+  is screwed to the base and the HAT to the lid (eight 2.2 × 5.5 mm
+  self-tapping screws). Closing the lid plugs the HAT onto the Pi's header,
+  and the header holds the lid shut.
+- Printed parts: base, lid, three keys and a joystick cap, with no
+  supports. About 58 min and 19 g of PLA on a Prusa MINI with input
   shaper. The keys, the joystick cap and the fit test plate are the same as
   the other case's.
 

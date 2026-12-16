@@ -2,10 +2,10 @@
 
 Modes (KEY1/KEY2/KEY3, never simultaneous - Zero W shares one antenna
 between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
-  KEY1  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd);
+  KEY1  Internet radio (mpv subprocess; phone paused and disconnected)
+  KEY2  Bluetooth A2DP sink (audio path: bluealsa-aplay, see systemd);
         connects the phone used last if none is connected. A phone that
         connects by itself also switches to Bluetooth.
-  KEY2  Internet radio (mpv subprocess; phone paused and disconnected)
   KEY3  Stop (radio off, phone paused and disconnected); held down:
         power off
 
@@ -172,9 +172,9 @@ class App:
             return
         self._show_press(name)
         if name == "key1":
-            self.to_bt()
-        elif name == "key2":
             self.to_radio()
+        elif name == "key2":
+            self.to_bt()
         elif name == "key3":
             self.stop_all()
         elif self.mode == "RADIO":
@@ -222,7 +222,7 @@ class App:
         if self.mode == "OFF":
             return View("OFF", "stopped", "電源を切ります",
                         volume=self.volume)
-        return View("STOP", "stopped", "停止中", "KEY1=BT\nKEY2=ラジオ",
+        return View("STOP", "stopped", "停止中", "KEY1=ラジオ\nKEY2=BT",
                     volume=self.volume)
 
     def _radio_view(self):

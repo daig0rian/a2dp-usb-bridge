@@ -8,7 +8,7 @@
   +------------------------------+
   | song / station, scrolling    |
   +------------------------------+
-  volume ----[]---     (BT) (RADIO)   which source is on
+  volume ----[]---     (RADIO) (BT)   which source is on
   [|<] [>] [||] [#] [>|]              light up with the joystick / keys
 
 All artwork is drawn here in code, on a 120x120 grid that is doubled to
@@ -406,8 +406,8 @@ class UI:
 
     @staticmethod
     def _paint_lamps(d, mode):
-        for x, w, name, label in ((0, 18, "BT", "BT"),
-                                  (19, 29, "RADIO", "RADIO")):
+        for x, w, name, label in ((0, 29, "RADIO", "RADIO"),
+                                  (30, 18, "BT", "BT")):
             on = mode == name
             _box(d, x, 0, w, 9, DARK if on else BODY)
             _bevel(d, x, 0, w, 9, *((DARK, LIGHT) if on else (LIGHT, DARK)))

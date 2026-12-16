@@ -31,7 +31,7 @@ SD カードにイメージを書き込み、テキストファイルに Wi-Fi �
 1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager などで microSD カードに書き込みます。Imager の「OS のカスタマイズ」で入れた設定は使われず、次の手順で書く設定ファイルを使います。
 3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。
-4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。
+4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。初回起動では、設定が終わると1度だけ自動で再起動します。
 5. 起動が終わるとラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。PIN は不要です。
 
 ### 設定ファイル
@@ -71,7 +71,9 @@ boot パーティションの `pi-zero-tuner.conf` には、次の項目があ�
 | 左右 | 前／次の局 | 前／次の曲 |
 | 押す | 一時停止／再開 | 再生／一時停止 |
 
-電源を切るときは KEY3 を長押しします。画面が消えたら、数秒待ってから電源を抜きます。もう一度使うときは電源を挿し直します。起動とシャットダウンの間は画面に Linux のコンソールが流れ、どこまで進んだかが分かります。
+電源プラグを抜いて切っても、SD カードが壊れないようにしてあります。最後の局、ペアリング、Wi-Fi の設定は、そのまま残ります。まれにこれらを残す領域が壊れたときは、初期値に戻ります。Wi-Fi は設定ファイルに `wifi_psk` を書き直し、スマホはペアリングし直してください。
+
+KEY3 を長押しして電源を切ることもできます。画面が消えたら、数秒待ってから電源を抜きます。もう一度使うときは電源を挿し直します。起動とシャットダウンの間は画面に Linux のコンソールが流れ、どこまで進んだかが分かります。
 
 ### ラジオ
 
@@ -160,11 +162,13 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 | `app/radio.py` | 局リスト（SomaFM から取得）、mpv の制御 |
 | `alsa/pcm_a2dptap.c` | 再生中の音を表示用に写し取る ALSA プラグイン（音はそのまま通す） |
 | `image/stage-tuner/00-install/files/install.sh` | インストールの手順。イメージ作成と `deploy.sh` の両方が使う |
+| `image/stage-tuner/00-install/files/pi-zero-tuner-data.sh` | データ用パーティションの作成、点検、マウント |
 | `case/` | ケース |
 
 - 音声経路に PulseAudio や PipeWire を挟まず ALSA に直接つないでいるため、Zero W でも軽く動作します。オンボードの音声は無効にしてあり、USB オーディオ機器が ALSA のカード0になります。
 - LCD はカーネルのドライバ（fbtft）が駆動します。Linux のコンソールの表示先も LCD にしてあり（HDMI には出力しません）、アプリは動作している間だけ画面を使います。
 - 起動を短くし、再生の邪魔をしないよう、使わないサービスは無効（mask）にしてあります。一覧は `systemctl list-unit-files --state=masked` で確認でき、`sudo systemctl unmask 名前` で次の起動から元に戻せます。
+- 2回目の起動から、ルートファイルシステムは読み取り専用です（Raspberry Pi OS の overlayroot）。書き込んだものは RAM に置かれ、再起動すると消えます。boot パーティションは読み取り専用でマウントし、書き込むときだけ一時的に書き込み可にします。最後の局、ペアリング、Wi-Fi の設定と、時計の最後の時刻は、初回起動でルートの後ろに作るデータ用パーティション（ラベル `tunerdata`、256 MiB）に置きます。時計は、起動してからネットワークで合わせるまで、この時刻から進みます。
 
 ### 変更を実機で試す
 
@@ -173,23 +177,28 @@ Pi Zero W と LCD HAT をまとめて収める 3D プリント用のケースを
 ```sh
 ./deploy.sh                    # 送り先は pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # 送り先を指定する場合
+./deploy.sh --keep             # SD カードに書き込んで再起動する
 ```
 
-実行すると再生が停止します。ブート設定（`config-tuner.txt` など）を変えたときは、そのあと本体を再起動すると反映されます。Windows では Git Bash で実行します。
+`deploy.sh` で入れた変更は、次に再起動するまで有効です。残すときは `./deploy.sh --keep` を使います（SD カードに書き込んでから再起動します）。ブート設定（`config-tuner.txt` など）の変更は `--keep` でだけ入り、再起動のあとに反映されます。古いイメージから使っていてルートが読み取り専用でない機器では、どちらも SD カードに書き込みます。
 
-実行のたびに `pi` のパスワードを聞かれます。省くには実機で一度だけ次を実行します。`pi` でログインできる人は誰でも管理者の操作ができるようになるので、開発に使う機器だけにしてください。
+実行すると、再生がいったん止まります。Windows では Git Bash で実行します。
+
+実行のたびに `pi` のパスワードを聞かれます。省くには実機で一度だけ次を実行し、再起動します。読み取り専用のルートに残すため、`overlayroot-chroot` を通して書き込みます。`pi` でログインできる人は誰でも管理者の操作ができるようになるので、開発に使う機器だけにしてください。
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo overlayroot-chroot tee /etc/sudoers.d/tuner-dev
 ```
 
-元に戻すときは `sudo rm /etc/sudoers.d/tuner-dev` を実行します。
+元に戻すときは `sudo overlayroot-chroot rm /etc/sudoers.d/tuner-dev` を実行します。
+
+ルートを読み取り専用にせずに試したいときは、PC で boot パーティションの `cmdline.txt` を開き、先頭の `overlayroot=tmpfs ` を消してから起動します。元に戻すときは書き足します。
 
 ### イメージを作る
 
-ほとんどの変更は `deploy.sh` で試せます。イメージを作るのは、リリースするときと、イメージでしか確かめられない変更（初回起動、`01-run.sh`）のときです。
+ほとんどの変更は `deploy.sh` で試せます。イメージを作るのは、リリースするときと、イメージでしか確かめられない変更（初回起動、データ用パーティション、`01-run.sh`）のときです。
 
-`v*` タグを push すると、GitHub Actions（`.github/workflows/build-image.yml`）が pi-gen（32bit 版の `master` ブランチ）と Docker でイメージを作り、Release に `.img.xz` を添付します。
+`v*` タグを push すると、GitHub Actions（`.github/workflows/build-image.yml`）が pi-gen（32bit 版の `master` ブランチ）と Docker でイメージを作り、Release に `.img.xz` を添付します。`v1.1.0-rc.1` のように `-` を含むタグは、試験用として pre-release になります。
 
 手元で作るときもワークフローと同じ手順です。pi-gen を clone して `image/config` と `image/stage-tuner` を置き、`app/`・`alsa/`・`systemd/` をステージにコピーしてから `./build-docker.sh` を実行します。
 

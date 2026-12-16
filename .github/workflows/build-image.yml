@@ -74,3 +74,6 @@ jobs:
         with:
           files: pi-gen/deploy/*.img.xz
           generate_release_notes: true
+          # Test images (v1.1.0-rc.1 and the like) are pre-releases, so the
+          # README's link to the latest release does not lead to them.
+          prerelease: ${{ contains(github.ref_name, '-') }}

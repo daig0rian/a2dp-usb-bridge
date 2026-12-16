@@ -49,10 +49,20 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
    `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
 4. Connect the USB audio device to your amp, put the card in the Pi and
-   power it on. The first boot sets up the Wi-Fi and the host name, then
-   restarts once by itself.
+   power it on. In the case, see
+   [The ports at the back](#the-ports-at-the-back) for which port is which.
+   The first boot sets up the Wi-Fi and the host name, then restarts once
+   by itself.
 5. Once it has started up, the radio plays. To play from your phone, choose
    `pi-zero-tuner` in its Bluetooth settings; no PIN is needed.
+
+### The ports at the back
+
+![The back of the case, with a cable in each of its two micro USB ports](images/back.jpg)
+
+In the case, the board's USB and PWR IN labels are hidden. Seen from the
+back, the left port is USB, for the USB audio device, and the right one is
+PWR IN, for the power. The stacked case is the same.
 
 ### Settings
 

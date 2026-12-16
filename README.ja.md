@@ -31,8 +31,14 @@ SD カードにイメージを書き込み、テキストファイルに Wi-Fi �
 1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager などで microSD カードに書き込みます。Imager の「OS のカスタマイズ」で入れた設定は使われず、次の手順で書く設定ファイルを使います。
 3. カードの boot パーティションにある `pi-zero-tuner.conf` を開き、`wifi_ssid` と `wifi_psk` を書きます。Wi-Fi はラジオと SSH に使います。SSH を使うときは `password` か `ssh_authorized_key` も書きます。画面の表示を日本語にするときは、`language` を `ja` にします（既定は英語）。
-4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。初回起動で Wi-Fi とホスト名が設定されます。初回起動では、設定が終わると1度だけ自動で再起動します。
+4. USB オーディオ機器をアンプにつなぎ、カードを Pi に挿して電源を入れます。ケースに入れたときの挿す場所は[背面のポート](#背面のポート)を見てください。初回起動で Wi-Fi とホスト名が設定されます。初回起動では、設定が終わると1度だけ自動で再起動します。
 5. 起動が終わるとラジオが鳴ります。スマホの音楽を流すときは、スマホの Bluetooth 設定で `pi-zero-tuner` を選びます。PIN は不要です。
+
+### 背面のポート
+
+![ケースの背面。2つの micro USB ポートにケーブルが挿さっている](images/back.jpg)
+
+ケースに入れると、基板の USB と PWR IN の表示が隠れて見えません。背面から見て左が USB（USB オーディオ機器）、右が PWR IN（電源）です。スタック型ケースでも同じです。
 
 ### 設定ファイル
 

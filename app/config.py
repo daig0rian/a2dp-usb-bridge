@@ -7,6 +7,7 @@ also works with an untouched config file.
 
 import configparser
 import logging
+import math
 import os
 import re
 import unicodedata
@@ -27,7 +28,7 @@ DEFAULTS = {
     "bt_name": "pi-zero-tuner",
     "volume": "80",          # percent, at start-up
     "alsa_device": "default",  # mpv --audio-device=alsa/<this>
-    "screen_off_after": "3m",  # once stopped; see _duration
+    "screen_off_after": "never",  # once stopped; see _duration
     "language": "en",        # of the screen, one of LANGUAGES
 }
 
@@ -37,11 +38,14 @@ _UNITS = {"s": 1, "m": 60, "h": 3600}
 
 
 def _duration(text):
-    """Seconds in "30s", "3m" or "1h"; None for anything else. A unit is a
-    must: a bare "3" could be meant as seconds or as minutes. Full-width
-    characters, as typed with a Japanese input method, count too."""
-    match = re.fullmatch(r"\s*(\d+)\s*([smh])\s*",
-                         unicodedata.normalize("NFKC", text), re.I)
+    """Seconds in "30s", "3m" or "1h", or math.inf for "never"; None for
+    anything else. A unit is a must: a bare "3" could be meant as seconds
+    or as minutes. Full-width characters, as typed with a Japanese input
+    method, count too."""
+    text = unicodedata.normalize("NFKC", text)
+    if text.strip().lower() == "never":
+        return math.inf
+    match = re.fullmatch(r"\s*(\d+)\s*([smh])\s*", text, re.I)
     if not match:
         return None
     return int(match.group(1)) * _UNITS[match.group(2).lower()]
@@ -79,8 +83,8 @@ def load(path=None):
         cfg["volume"] = 80
     seconds = _duration(cfg["screen_off_after"])
     if seconds is None:
-        log.warning("screen_off_after: %r is not like 30s, 3m or 1h; "
-                    "using 3m", cfg["screen_off_after"])
+        log.warning("screen_off_after: %r is not like 30s, 3m, 1h or never; "
+                    "using never", cfg["screen_off_after"])
         seconds = _duration(DEFAULTS["screen_off_after"])
     cfg["screen_off_after"] = seconds
     # Full-width, as typed with a Japanese input method, counts too.

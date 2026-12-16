@@ -78,7 +78,7 @@ PWR IN, for the power. The stacked case is the same.
 | `volume` | The volume at start-up, 0–100 (default `80`) |
 | `alsa_device` | The ALSA device the radio plays to (default `default`) |
 | `language` | The screen's language: `en` for English (default) or `ja` for Japanese |
-| `screen_off_after` | How long the screen stays on once stopped (default `3m`). Write it in seconds, minutes or hours, as `30s`, `3m` or `1h` |
+| `screen_off_after` | How long the screen stays on once stopped (default `never`). Write it in seconds, minutes or hours, as `30s`, `3m` or `1h`, or `never` to keep it on |
 
 - `wifi_psk` and `password` are removed from the file once applied, so they
   don't stay on the SD card as plain text. The Wi-Fi password is kept where
@@ -159,8 +159,9 @@ same time.
 - Bottom: the volume, the mode (RADIO / BT) and the buttons, which press on
   screen as you press the joystick or KEY3.
 
-After 3 minutes stopped, the screen goes off; any button turns it on again.
-`screen_off_after` in the config file sets how long it waits.
+The screen stays on, also when stopped. To have it go off after a while
+stopped, set `screen_off_after` in the config file; any button turns it on
+again.
 
 ## Case
 

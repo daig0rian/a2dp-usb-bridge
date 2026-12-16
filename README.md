@@ -186,7 +186,7 @@ Pi, as it plugs in.
   self-tapping screws). Closing the lid plugs the HAT onto the Pi's header,
   and the header holds the lid shut.
 - Printed parts: base, lid, three keys and a joystick cap, with no
-  supports. About 58 min and 19 g of PLA on a Prusa MINI with input
+  supports. About 57 min and 19 g of PLA on a Prusa MINI with input
   shaper. The keys, the joystick cap and the fit test plate are the same as
   the other case's.
 

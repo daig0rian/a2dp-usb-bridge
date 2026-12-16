@@ -18,10 +18,9 @@
 //   joycap  cap that presses onto the joystick's 1.83 mm square stem
 //
 // Closing the lid plugs the HAT, screwed to it, onto the Pi's header, and
-// the header holds the lid shut. Opening it pulls the HAT off again. Before
-// the header's pins reach the HAT's socket, the base's tongue is already
-// in the rebate inside the lid's walls, all the way round, which lines the
-// boards up. The lid sits down on the base's rim: the seam is shut.
+// the header holds the lid shut. Opening it pulls the HAT off again. The
+// base's tongue goes into the rebate inside the lid's walls, all the way
+// round, and the lid sits down on the base's rim: the seam is shut.
 //
 // Coordinates: the Pi's own (its microSD end at x = 0, the edge with the
 // micro-USB ports at y = 0, the header along y = 26.5), z up from the
@@ -51,7 +50,7 @@ include <hat.scad>
 stack_gap    = 9.0;
 hdr_insul    = 2.5;   // header's insulator on the Pi
 hdr_pin_up   = 6.0;   // its pins above the insulator: the lid is this far open
-                      // when they reach the HAT's socket
+                      // when they reach the HAT's socket (preview only)
 hdr_tail     = 3.0;   // tails below the insulator (through the Pi)
 
 /* ---------- screws ---------- */
@@ -78,16 +77,12 @@ edge_ch    = 0.6;   // 45 deg chamfer round the bottom and the top
 
 // The tongue: the inner part of the base's wall, carried on past the seam
 // all the way round, into a rebate inside the lid's walls (the lid's walls
-// are thinner there, outside it). It is tall enough to be in before the
-// header's pins reach the HAT's socket. A gap in it takes a key in the
-// lid's rebate, off the middle of the y = 0 side, so the lid only goes on
-// the right way round (turned, the HAT's socket would come down on the
-// micro-USB ports).
+// are thinner there, outside it). Short, so the lid's walls are not thin
+// most of their height: the header's pins reach the HAT's socket before
+// the tongue is in, so the lid is lined up by eye at first.
 lip_t      = 0.9;   // tongue thickness
 lip_clr    = 0.2;   // tongue -> rebate clearance
-lip_h      = hdr_pin_up + lip_t + 1.2;   // above the seam
-orient_x   = 12;    // the key: its middle along the y = 0 side
-orient_w   = 4;     //   and the gap's width
+lip_h      = 4.0;   // above the seam
 
 /* ---------- derived ---------- */
 pi_z    = floor_t + standoff_h;      // Pi PCB bottom
@@ -130,8 +125,8 @@ assert(post_screw >= screw_engage && post_screw + 0.3 <= post_hole,
 
 echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1], " x ", top_z, " mm"));
 echo(str("Pi bottom z=", pi_z, "  HAT bottom z=", hat_z, "  seam z=", seam_z,
-         "  tongue ", lip_h, " mm: in ", lip_h - lip_t - hdr_pin_up,
-         " mm (past its chamfer) when the header's pins reach the socket"));
+         "  tongue ", lip_h, " mm (the header's pins reach the socket ", hdr_pin_up,
+         " mm before the lid is down)"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", hat_top + joy_stem_top + joycap_top_t - top_w, " mm proud"));
 
@@ -144,8 +139,7 @@ module outside(z0, z1, bot = false, top = false) hull() {
 }
 module inside(z0, z1) rrect(in0, in1, r_in, z0, z1);
 
-// the tongue, its outer top edge chamfered to lead it in, with the gap for
-// the lid's key
+// the tongue, its outer top edge chamfered to lead it in
 module tongue() difference() {
     hull() {
         rrect(in0 - [lip_t, lip_t], in1 + [lip_t, lip_t], r_in + lip_t,
@@ -153,14 +147,10 @@ module tongue() difference() {
         rrect(in0 - [0.01, 0.01], in1 + [0.01, 0.01], r_in + 0.01, seam_z - 0.01, seam_z + lip_h);
     }
     inside(seam_z - 1, seam_z + lip_h + 1);
-    translate([orient_x - orient_w / 2, in0[1] - 5, seam_z]) cube([orient_w, 6, lip_h + 1]);
 }
-// the lid's rebate, less the key
-module rebate() difference() {
+// the lid's rebate
+module rebate()
     rrect(in0 - [slot_t, slot_t], in1 + [slot_t, slot_t], r_in + slot_t, seam_z - 1, slot_top);
-    translate([orient_x - orient_w / 2 + lip_clr, in0[1] - slot_t - 1, seam_z - 2])
-        cube([orient_w - 2 * lip_clr, slot_t + 1, slot_top - seam_z + 2]);
-}
 
 /* ================= openings ================= */
 module y_port(xc, zc, w, h) {
@@ -363,7 +353,7 @@ else if (part == "check")    {
                                  }
                                  // the lid, with the HAT on it, shut and on its way shut
                                  intersection() {
-                                     union() for (t = [0.02 : 2 : lip_h + 2]) translate([0, 0, t]) {
+                                     union() for (t = [0.02 : 2 : hdr_pin_up + 2]) translate([0, 0, t]) {
                                          lid(); on_hat() lcd_hat(); hat_screws(false);
                                      }
                                      union() { base(); pi_zero(); pi_screws(false); }

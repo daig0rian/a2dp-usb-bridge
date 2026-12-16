@@ -19,7 +19,8 @@
 # At the end of the first boot it turns the read-only root on, from the
 # next boot (see pi-zero-tuner-data.sh). Changes to the root are then lost
 # on every reboot, so what has to stay goes to $STATE, on the data
-# partition, and the boot partition is written through its real mount.
+# partition. The boot partition is mounted read-only, and made writable
+# only to write to it.
 #
 # Paths can be overridden through the environment (used by tests).
 set -u
@@ -44,19 +45,24 @@ get() {  # get key -> value (INI; tolerant of spaces and CRLF line ends)
         head -n1 | sed 's/[[:space:]]*$//'
 }
 
-blank() {  # blank key: keep the "key =" line, drop its value
-    # With a read-only root the boot partition seen here is a copy in
-    # memory; the card's own is mounted read-only under /media/root-ro.
-    real=/media/root-ro$(dirname "$CONF")
-    if [ -z "${TUNER_CONF:-}" ] && mountpoint -q "$real" &&
-        mount -o remount,rw "$real"; then
-        sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" \
-            "$real/$(basename "$CONF")"
-        sync
-        mount -o remount,ro "$real"
-    else
-        sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" "$CONF" && sync
+on_boot() {  # on_boot command...: run it on the boot partition
+    # Mounted read-only (see install.sh): writable for the while.
+    dir=$(dirname "$CONF")
+    ro=0
+    if [ -z "${TUNER_CONF:-}" ] &&
+        findmnt -no OPTIONS "$dir" | grep -qE '(^|,)ro(,|$)'; then
+        mount -o remount,rw "$dir" || return 1
+        ro=1
     fi
+    "$@"
+    rc=$?
+    sync
+    [ $ro = 0 ] || mount -o remount,ro "$dir"
+    return $rc
+}
+
+blank() {  # blank key: keep the "key =" line, drop its value
+    on_boot sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" "$CONF"
 }
 
 mkdir -p "$STATE"
@@ -175,7 +181,7 @@ touch "$STATE/firstboot-done"
 # unit cut short by it would not run again.
 if [ "$first_boot" = 1 ] && mountpoint -q "$STATE" &&
     ! grep -q "overlayroot=" "$CMDLINE"; then
-    sed -i '1s/^/overlayroot=tmpfs /' "$CMDLINE" && sync &&
+    on_boot sed -i '1s/^/overlayroot=tmpfs /' "$CMDLINE" &&
         log "rebooting with a read-only root" &&
         systemd-run --quiet --no-block -p After=multi-user.target \
             systemctl reboot

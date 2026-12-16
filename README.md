@@ -238,11 +238,12 @@ Internet radio
   out of the way of playback. `systemctl list-unit-files --state=masked`
   lists them, and `sudo systemctl unmask <name>` brings one back from the
   next boot.
-- From the second boot on, the root file system and the boot partition are
-  read-only (Raspberry Pi OS's overlayroot). Writes go to RAM and are gone
-  after a restart. The last station, the pairings and the Wi-Fi settings
-  are kept on a data partition (label `tunerdata`, 256 MiB), which the first
-  boot makes right after the root partition.
+- From the second boot on, the root file system is read-only (Raspberry Pi
+  OS's overlayroot). Writes go to RAM and are gone after a restart. The
+  boot partition is mounted read-only, and made writable only to write to
+  it. The last station, the pairings and the Wi-Fi settings are kept on a
+  data partition (label `tunerdata`, 256 MiB), which the first boot makes
+  right after the root partition.
 
 ### Try a change on the device
 
@@ -259,8 +260,8 @@ first (see [Settings](#settings)).
 
 Changes sent with `deploy.sh` last until the next restart. To keep them,
 use `./deploy.sh --keep`, which writes them to the SD card and restarts.
-Changes to the boot configuration (such as `config-tuner.txt`) sent with
-`--keep` take effect after that restart. On a device from an older image,
+Changes to the boot configuration (such as `config-tuner.txt`) go in only
+with `--keep`, and take effect after that restart. On a device from an older image,
 whose root isn't read-only, both write to the SD card.
 
 Playback stops for a moment when it runs. On Windows, run it in Git Bash.

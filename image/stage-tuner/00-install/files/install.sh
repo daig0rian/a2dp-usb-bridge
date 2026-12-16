@@ -17,6 +17,31 @@ put() {  # put <mode> <source> <target>
 	fi
 }
 
+# On a read-only root (overlayroot, see pi-zero-tuner-data.sh) this tries
+# changes out: they are in memory until the next reboot. The boot partition
+# has no such layer, so changes to it are left for deploy.sh --keep.
+overlay=0
+if [ "$(findmnt -no FSTYPE /)" = overlay ] && mountpoint -q /media/root-ro
+then
+	overlay=1
+fi
+later=""
+put_boot() {  # put_boot <mode> <source> <target>
+	if [ $overlay = 0 ]; then
+		put "$@"
+	elif ! cmp -s "$2" "$3"; then
+		later="$later $3"
+	fi
+}
+# The boot partition is mounted read-only (see fstab below), and writable
+# only while this runs.
+boot=/boot/firmware
+if [ $overlay = 0 ] && findmnt -no OPTIONS $boot | grep -qE '(^|,)ro(,|$)'
+then
+	mount -o remount,rw $boot
+	trap 'sync; mount -o remount,ro $boot' EXIT
+fi
+
 # --- packages (the image build has installed them already) ------------
 # Without recommended packages, as pi-gen does for a *-packages-nr list:
 # mpv would bring in GPU drivers and desktop parts that are never used.
@@ -105,7 +130,9 @@ modules=/usr/share/initramfs-tools/modules.d/pi-zero-tuner
 put 644 initramfs-modules $modules
 case "$changed" in
 *$modules*)
-	if [ -d /run/systemd/system ]; then
+	if [ $overlay = 1 ]; then
+		later="$later initramfs"    # it is written to the boot partition
+	elif [ -d /run/systemd/system ]; then
 		echo "rebuilding the initramfs (takes about a minute)"
 		# Without the file the next run tries again.
 		update-initramfs -u -k "$(uname -r)" || { rm $modules; exit 1; }
@@ -114,19 +141,23 @@ esac
 
 # The boot partition is FAT, where every file has mode 755 and other modes
 # are refused.
-boot=/boot/firmware
-put 755 config-tuner.txt $boot/config-tuner.txt
+put_boot 755 config-tuner.txt $boot/config-tuner.txt
 cp $boot/config.txt config.txt
 sed -i '/^include config-a2dp\.txt$/d' config.txt    # the former name
 grep -qxF "include config-tuner.txt" config.txt ||
 	printf '\n[all]\ninclude config-tuner.txt\n' >> config.txt
-put 755 config.txt $boot/config.txt
+put_boot 755 config.txt $boot/config.txt
 # The LCD is fb1: fb0 is a placeholder for HDMI, set up by the firmware.
 # "resize" would grow the root file system over the whole card on the first
 # boot; the data partition goes after it instead (pi-zero-tuner-data.sh).
 sed -e 's/ resize\b//' -e '1{/fbcon=/!s/$/ fbcon=map:1/}' \
 	$boot/cmdline.txt > cmdline.txt
-put 755 cmdline.txt $boot/cmdline.txt
+put_boot 755 cmdline.txt $boot/cmdline.txt
+# Read-only, as raspi-config does it, so that pulling the plug never finds
+# it half-written; also not marked as in use while mounted.
+sed -E '/^[^#]\S*\s+\/boot\/firmware\s/{/\s(\S+,)?ro(,\S+)?\s/!s/^(\S+\s+\S+\s+\S+\s+)(\S+)/\1\2,ro/}' \
+	/etc/fstab > fstab
+put 644 fstab /etc/fstab
 
 # --- application, helper scripts, systemd units -----------------------
 for f in app/*.py; do
@@ -203,6 +234,10 @@ for unit in bluetooth bluealsa bluealsa-aplay pi-zero-tuner firstboot \
 done
 
 [ -d /run/systemd/system ] || exit 0    # image build: nothing is running
+if [ -n "$later" ]; then
+	echo "not applied, as it goes on the boot partition:$later"
+	echo "./deploy.sh --keep applies it"
+fi
 if [ -z "$changed" ]; then
 	echo "already up to date"
 	exit 0
@@ -222,13 +257,12 @@ case "$changed" in
 */etc/systemd/system/*) systemctl daemon-reload ;;
 esac
 systemctl restart $restart
-if [ "$(findmnt -no FSTYPE /)" = overlay ]; then
-	# A read-only root (see pi-zero-tuner-data.sh): all of this is in memory.
+if [ $overlay = 1 ]; then
 	echo "these changes last until the next reboot; ./deploy.sh --keep keeps them"
 	exit 0
 fi
 case "$changed" in
-*$boot/*|*$modules*|*/etc/cloud/*|*/etc/rpi/*|*masked:*|*/system/*.service*)
+*$boot/*|*$modules*|*/etc/cloud/*|*/etc/rpi/*|*/etc/fstab*|*masked:*|*/system/*.service*)
 	sync
 	echo "reboot to apply the changed boot settings: sudo reboot" ;;
 esac

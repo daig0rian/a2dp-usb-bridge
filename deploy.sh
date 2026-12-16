@@ -42,16 +42,20 @@ if [ $keep = 0 ] || ! ssh "$host" '[ "$(findmnt -no FSTYPE /)" = overlay ]'; the
 	exit
 fi
 
-# Into the read-only root underneath (overlayroot-chroot makes it and the
-# boot partition writable for the while, and brings /proc, /run and /sys),
-# then reboot into it. /dev for the tools install.sh runs; resolv.conf in
-# case packages are to come, unless it is a link into /run already.
+# Into the read-only root underneath (overlayroot-chroot makes it writable
+# for the while, and brings /proc, /run and /sys), then reboot into it.
+# Brought in as well: the boot partition, made writable; /dev for the tools
+# install.sh runs; resolv.conf in case packages are to come, unless it is a
+# link into /run already.
 echo "writing to the SD card, then rebooting"
 ssh $tty "$host" 'set -e
 	sudo rm -rf /run/tuner-install
 	sudo cp -r ~/.tuner-install /run/tuner-install
 	rm -rf ~/.tuner-install
 	lower=/media/root-ro
+	boot=/boot/firmware
+	sudo mount -o remount,rw $boot
+	sudo mount --bind $boot $lower$boot
 	sudo mount --bind /dev $lower/dev
 	r=$lower/etc/resolv.conf
 	if [ -f $r ] && [ ! -L $r ]; then
@@ -61,7 +65,9 @@ ssh $tty "$host" 'set -e
 	fi
 	ok=0
 	sudo overlayroot-chroot bash /run/tuner-install/install.sh && ok=1
-	sudo umount $lower/dev $r
+	sudo umount $lower/dev $lower$boot $r
+	sync
+	sudo mount -o remount,ro $boot
 	sudo rm -rf /run/tuner-install
 	[ $ok = 1 ]
 	sudo systemctl reboot' || [ $? = 255 ]    # 255: the reboot closed it

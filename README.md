@@ -83,16 +83,16 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 
 | Key | Action |
 |---|---|
-| KEY1 | Bluetooth mode. Connects the phone used last, if none is connected |
-| KEY2 | Radio mode |
+| KEY1 | Radio mode |
+| KEY2 | Bluetooth mode. Connects the phone used last, if none is connected |
 | KEY3 | Stop |
 | KEY3, held for 3 seconds | Power off |
 
-| Joystick | Bluetooth mode | Radio mode |
+| Joystick | Radio mode | Bluetooth mode |
 |---|---|---|
 | Up / down | Volume (hold to repeat) | Volume (hold to repeat) |
-| Left / right | Previous / next track | Previous / next station |
-| Press | Play / pause | Pause / resume |
+| Left / right | Previous / next station | Previous / next track |
+| Press | Pause / resume | Play / pause |
 
 To power off, hold KEY3. When the screen goes dark, wait a few seconds and
 unplug the power. To turn it on again, plug the power back in. While it
@@ -115,11 +115,11 @@ the power was cut without KEY3.
 
 The phone is connected only in Bluetooth mode. Switching to the radio or
 Stop pauses the phone and disconnects it, so its sound comes out of the
-phone again; KEY1 connects it again. Connecting from the phone while on the
+phone again; KEY2 connects it again. Connecting from the phone while on the
 radio or Stop switches to Bluetooth mode.
 
 When it is powered on, the radio plays and no phone is connected. To play
-from the phone, press KEY1, which connects the phone used last, or connect
+from the phone, press KEY2, which connects the phone used last, or connect
 from the phone.
 
 Only audio (A2DP and AVRCP) is accepted; other connection requests are
@@ -137,7 +137,7 @@ same time.
 - Middle: the spectrum analyzer. It follows the sound whatever the volume.
 - Lower: the station, or "artist - title", scrolling when long. Right after
   a volume change, the volume.
-- Bottom: the volume, the mode (BT / RADIO) and the buttons, which press on
+- Bottom: the volume, the mode (RADIO / BT) and the buttons, which press on
   screen as you press the joystick or KEY3.
 
 ## Case

@@ -47,11 +47,15 @@ fi
 if [ -d /var/lib/$old ] && [ ! -e /var/lib/pi-zero-tuner ]; then
 	mv /var/lib/$old /var/lib/pi-zero-tuner
 fi
+# Keys-only SSH stays in force until the boot setup writes it again.
+sshd=/etc/ssh/sshd_config.d
+if [ -e $sshd/00-$old.conf ]; then
+	mv $sshd/00-$old.conf $sshd/00-pi-zero-tuner.conf
+fi
 rm -rf /opt/$old /usr/local/src/$old
 rm -f /usr/local/sbin/a2dp-firstboot.sh \
 	/etc/systemd/system.conf.d/$old.conf /etc/rpi/swap.conf.d/$old.conf \
-	/usr/share/initramfs-tools/modules.d/$old \
-	/etc/ssh/sshd_config.d/00-$old.conf /boot/firmware/config-a2dp.txt
+	/usr/share/initramfs-tools/modules.d/$old /boot/firmware/config-a2dp.txt
 nmcli connection modify a2dp-wifi connection.id tuner-wifi \
 	>/dev/null 2>&1 || true
 

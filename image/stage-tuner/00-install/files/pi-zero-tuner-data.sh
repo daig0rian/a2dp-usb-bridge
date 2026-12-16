@@ -1,6 +1,8 @@
 #!/bin/sh
 # Mount the data partition, which holds what has to outlive a reboot: the
-# last station, the paired phones and the Wi-Fi connection. From the second
+# last station, the paired phones, the Wi-Fi connection, and the time last
+# known, which the clock starts from until it is set over the network (an
+# older one could fail HTTPS for certificates not valid yet). From the second
 # boot on the root file system is read-only (overlayroot=tmpfs, turned on
 # by pi-zero-tuner-firstboot.sh): changes to it stay in memory, so pulling
 # the plug never leaves it half-written.
@@ -18,7 +20,8 @@ STATE=/var/lib/pi-zero-tuner
 LABEL=tunerdata
 SIZE=256M
 # <directory on the partition>:<where it is used>
-BINDS="bluetooth:/var/lib/bluetooth nm:/etc/NetworkManager/system-connections"
+BINDS="bluetooth:/var/lib/bluetooth nm:/etc/NetworkManager/system-connections
+	timesync:/var/lib/systemd/timesync"
 
 log() { echo "pi-zero-tuner-data: $*"; }
 
@@ -42,11 +45,6 @@ make_fs() {
 	mnt=/run/pi-zero-tuner-data
 	mkdir -p $mnt && mount "$dev" $mnt || return 1
 	[ -d "$STATE" ] && cp -a "$STATE/." $mnt/
-	for b in $BINDS; do
-		mkdir -p "$mnt/${b%%:*}"
-		[ -d "${b#*:}" ] && cp -a "${b#*:}/." "$mnt/${b%%:*}/"
-		chmod 700 "$mnt/${b%%:*}"
-	done
 	umount $mnt
 }
 
@@ -105,7 +103,11 @@ if ! mount -o noatime "$dev" "$STATE"; then
 		exit 0
 	fi
 fi
+# A directory new on the partition starts as a copy of the one on the root
+# file system, owner and mode included.
 for b in $BINDS; do
-	mkdir -p "$STATE/${b%%:*}" "${b#*:}"
-	mount --bind "$STATE/${b%%:*}" "${b#*:}"
+	dir=$STATE/${b%%:*}
+	[ -d "$dir" ] || cp -a "${b#*:}" "$dir" 2>/dev/null || mkdir -m 700 "$dir"
+	mkdir -p "${b#*:}"
+	mount --bind "$dir" "${b#*:}"
 done

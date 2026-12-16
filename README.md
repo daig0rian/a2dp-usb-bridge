@@ -241,9 +241,10 @@ Internet radio
 - From the second boot on, the root file system is read-only (Raspberry Pi
   OS's overlayroot). Writes go to RAM and are gone after a restart. The
   boot partition is mounted read-only, and made writable only to write to
-  it. The last station, the pairings and the Wi-Fi settings are kept on a
-  data partition (label `tunerdata`, 256 MiB), which the first boot makes
-  right after the root partition.
+  it. The last station, the pairings, the Wi-Fi settings and the time last
+  known are kept on a data partition (label `tunerdata`, 256 MiB), which
+  the first boot makes right after the root partition. After a boot, the
+  clock runs from that time until it is set over the network.
 
 ### Try a change on the device
 

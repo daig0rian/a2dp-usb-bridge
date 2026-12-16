@@ -1,10 +1,11 @@
 [Unit]
-Description=pi-zero-tuner data partition (station, paired phones, Wi-Fi)
+Description=pi-zero-tuner data partition (station, paired phones, Wi-Fi, clock)
 # Mounts what has to outlive a reboot on a read-only root (see
 # /usr/local/sbin/pi-zero-tuner-data.sh), before anything reads or writes it.
 DefaultDependencies=no
 After=local-fs.target systemd-udevd.service
-Before=NetworkManager.service bluetooth.service firstboot.service pi-zero-tuner.service
+Before=NetworkManager.service bluetooth.service systemd-timesyncd.service
+Before=firstboot.service pi-zero-tuner.service
 Conflicts=shutdown.target
 Before=shutdown.target
 

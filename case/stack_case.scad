@@ -42,16 +42,20 @@ part = "assembly";
 include <hat.scad>
 
 /* ---------- the header ---------- */
-// Pi PCB top -> HAT PCB bottom with the HAT pushed all the way onto the
-// Pi's header (its socket on the header's insulator): measured 8.9x mm.
-// The lid holds the HAT this far over the Pi when it sits on the base, so
-// a little over the measured gap: less, and the header bottoms out before
-// the lid is down.
+// Pi PCB top -> HAT PCB bottom: the lid holds the HAT this far over the
+// Pi when it sits down on the base. 9.0 is how far apart the boards were
+// measured plugged together (8.9x mm). The HAT's socket is a low-profile
+// one that the pins go through, so nothing stops the HAT short of its
+// socket sitting on the header's insulator (hdr_insul + hat_socket_h);
+// the lid sets how far the pins go in.
 stack_gap    = 9.0;
 hdr_insul    = 2.5;   // header's insulator on the Pi
-hdr_pin_up   = 6.0;   // its pins above the insulator: the lid is this far open
-                      // when they reach the HAT's socket (preview only)
+hdr_pin_up   = 6.0;   // its pins above the insulator
 hdr_tail     = 3.0;   // tails below the insulator (through the Pi)
+hat_socket_h = 3.77;  // HAT's socket, under its PCB (measured)
+// how far the pins are in the socket with the lid down, which is also how
+// far the lid is open when they reach it
+hdr_engage   = hdr_insul + hdr_pin_up - (stack_gap - hat_socket_h);
 
 /* ---------- screws ---------- */
 // 8 pan-head self-tapping screws, 2.2 mm x 5.5 mm: 4 hold the Pi to the
@@ -78,11 +82,15 @@ edge_ch    = 0.6;   // 45 deg chamfer round the bottom and the top
 // The tongue: the inner part of the base's wall, carried on past the seam
 // all the way round, into a rebate inside the lid's walls (the lid's walls
 // are thinner there, outside it). Short, so the lid's walls are not thin
-// most of their height: the header's pins reach the HAT's socket before
-// the tongue is in, so the lid is lined up by eye at first.
+// most of their height, but in before the header's pins reach the HAT's
+// socket (see the echo below).
 lip_t      = 0.9;   // tongue thickness
 lip_clr    = 0.2;   // tongue -> rebate clearance
 lip_h      = 4.0;   // above the seam
+
+assert(stack_gap >= hdr_insul + hat_socket_h,
+       "stack_gap less than the header's insulator and the HAT's socket");
+assert(hdr_engage >= 2, "the header's pins hardly reach into the HAT's socket: lower stack_gap");
 
 /* ---------- derived ---------- */
 pi_z    = floor_t + standoff_h;      // Pi PCB bottom
@@ -125,8 +133,8 @@ assert(post_screw >= screw_engage && post_screw + 0.3 <= post_hole,
 
 echo(str("outer size: ", out1[0] - out0[0], " x ", out1[1] - out0[1], " x ", top_z, " mm"));
 echo(str("Pi bottom z=", pi_z, "  HAT bottom z=", hat_z, "  seam z=", seam_z,
-         "  tongue ", lip_h, " mm (the header's pins reach the socket ", hdr_pin_up,
-         " mm before the lid is down)"));
+         "  pins ", hdr_engage, " mm into the socket;  tongue ", lip_h,
+         " mm (", lip_h - lip_t, " mm past its chamfer)"));
 echo(str("keys: ", key_len, " mm long, ", key_protrude, " mm proud;  joystick cap: ",
          joycap_h, " mm tall, ", hat_top + joy_stem_top + joycap_top_t - top_w, " mm proud"));
 
@@ -264,10 +272,12 @@ module pi_zero() {
     color("dimgray") {
         ref_box([hdr_x[0], hdr_y0, pi_top - hdr_tail], [hdr_x[1] - hdr_x[0], 5.08, hdr_tail - pi_t]);   // solder tails
         ref_box([hdr_x[0], hdr_y0, pi_top], [hdr_x[1] - hdr_x[0], 5.08, hdr_insul]);   // header
+        ref_box([hdr_x[0] + 0.6, hdr_y0 + 0.6, pi_top + hdr_insul],                     // its pins
+                [hdr_x[1] - hdr_x[0] - 1.2, 5.08 - 1.2, hdr_pin_up]);
     }
 }
-module hat_socket() color("dimgray")   // on the HAT, down to the header's insulator
-    ref_box([hdr_x[0], hdr_y0, pi_top + hdr_insul], [hdr_x[1] - hdr_x[0], 5.08, stack_gap - hdr_insul]);
+module hat_socket() color("dimgray")   // under the HAT
+    ref_box([hdr_x[0], hdr_y0, hat_z - hat_socket_h], [hdr_x[1] - hdr_x[0], 5.08, hat_socket_h]);
 module hat() { on_hat() lcd_hat(); hat_socket(); }
 module small_parts() on_hat() small_parts_hat();
 
@@ -353,7 +363,7 @@ else if (part == "check")    {
                                  }
                                  // the lid, with the HAT on it, shut and on its way shut
                                  intersection() {
-                                     union() for (t = [0.02 : 2 : hdr_pin_up + 2]) translate([0, 0, t]) {
+                                     union() for (t = [0.02 : 2 : max(lip_h, hdr_engage) + 2]) translate([0, 0, t]) {
                                          lid(); on_hat() lcd_hat(); hat_screws(false);
                                      }
                                      union() { base(); pi_zero(); pi_screws(false); }

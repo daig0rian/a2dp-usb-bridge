@@ -10,8 +10,8 @@ between Wi-Fi and Bluetooth, and both would fight over the USB DAC):
         power off
 
 It starts with the radio, on the station played last: power on, and it
-plays. Once stopped for a while (screen_off_after), the screen goes off
-until a button is pressed.
+plays. The screen stays on; with screen_off_after set, once stopped that
+long, it goes off until a button is pressed.
 
 Joystick: up/down = volume (both modes, repeats while held),
           left/right = station (radio) / prev-next track (BT, AVRCP),
@@ -315,8 +315,8 @@ class App:
                 self.to_bt()
 
     def poll_screen(self):
-        # Stopped, nobody needs the light; while playing, the screen is
-        # there to be looked at.
+        # While playing, the screen is there to be looked at; stopped, it
+        # goes off after screen_off_after (math.inf for "never": it doesn't).
         idle = time.monotonic() - self._pressed_at
         self.lcd.set_backlight(self.mode != "STOP"
                                or idle < self.cfg["screen_off_after"])

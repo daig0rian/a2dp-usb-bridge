@@ -67,6 +67,7 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 | `bt_name` | The name your phone sees (default `pi-zero-tuner`) |
 | `volume` | The volume at start-up, 0–100 (default `80`) |
 | `alsa_device` | The ALSA device the radio plays to (default `default`) |
+| `language` | The screen's language: `en` for English (default) or `ja` for Japanese |
 | `screen_off_after` | How long the screen stays on once stopped (default `3m`). Write it in seconds, minutes or hours, as `30s`, `3m` or `1h` |
 
 - `wifi_psk` and `password` are removed from the file once applied, so they
@@ -224,7 +225,7 @@ See [case/README.stack.md](case/README.stack.md) (in Japanese).
 - With `alsa_device` other than `default`, the spectrum analyzer doesn't
   move for the radio (the sound still plays).
 - The image is set up for Japan: Wi-Fi country JP, Japanese locale and time
-  zone. Status messages on the screen are in Japanese.
+  zone.
 
 ## Development
 

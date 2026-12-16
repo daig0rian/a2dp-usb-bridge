@@ -122,7 +122,10 @@ grep -qxF "include config-tuner.txt" config.txt ||
 	printf '\n[all]\ninclude config-tuner.txt\n' >> config.txt
 put 755 config.txt $boot/config.txt
 # The LCD is fb1: fb0 is a placeholder for HDMI, set up by the firmware.
-sed '1{/fbcon=/!s/$/ fbcon=map:1/}' $boot/cmdline.txt > cmdline.txt
+# "resize" would grow the root file system over the whole card on the first
+# boot; the data partition goes after it instead (pi-zero-tuner-data.sh).
+sed -e 's/ resize\b//' -e '1{/fbcon=/!s/$/ fbcon=map:1/}' \
+	$boot/cmdline.txt > cmdline.txt
 put 755 cmdline.txt $boot/cmdline.txt
 
 # --- application, helper scripts, systemd units -----------------------
@@ -138,6 +141,7 @@ for f in /opt/pi-zero-tuner/*.py; do
 done
 put 755 bluealsa-aplay-usb.sh /usr/local/sbin/bluealsa-aplay-usb.sh
 put 755 pi-zero-tuner-firstboot.sh /usr/local/sbin/pi-zero-tuner-firstboot.sh
+put 755 pi-zero-tuner-data.sh /usr/local/sbin/pi-zero-tuner-data.sh
 for f in systemd/*.service; do
 	put 644 "$f" "/etc/systemd/system/${f##*/}"
 done
@@ -187,7 +191,8 @@ fi
 # --- services ---------------------------------------------------------
 # Enabling a unit and daemon-reload take about 15 s each on a Zero W, so
 # both only happen when needed.
-for unit in bluetooth bluealsa bluealsa-aplay pi-zero-tuner firstboot; do
+for unit in bluetooth bluealsa bluealsa-aplay pi-zero-tuner firstboot \
+	pi-zero-tuner-data; do
 	case "$changed " in
 	*" /etc/systemd/system/$unit.service "*)
 		systemctl reenable $unit.service ;;     # [Install] may differ
@@ -217,6 +222,11 @@ case "$changed" in
 */etc/systemd/system/*) systemctl daemon-reload ;;
 esac
 systemctl restart $restart
+if [ "$(findmnt -no FSTYPE /)" = overlay ]; then
+	# A read-only root (see pi-zero-tuner-data.sh): all of this is in memory.
+	echo "these changes last until the next reboot; ./deploy.sh --keep keeps them"
+	exit 0
+fi
 case "$changed" in
 *$boot/*|*$modules*|*/etc/cloud/*|*/etc/rpi/*|*masked:*|*/system/*.service*)
 	sync

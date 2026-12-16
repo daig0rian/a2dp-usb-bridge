@@ -16,6 +16,11 @@
 # untouched image never exposes the default pi/raspberry login on the
 # network, and secrets don't stay readable on the FAT boot partition.
 #
+# At the end of the first boot it turns the read-only root on, from the
+# next boot (see pi-zero-tuner-data.sh). Changes to the root are then lost
+# on every reboot, so what has to stay goes to $STATE, on the data
+# partition, and the boot partition is written through its real mount.
+#
 # Paths can be overridden through the environment (used by tests).
 set -u
 
@@ -23,6 +28,7 @@ CONF=${TUNER_CONF:-/boot/firmware/pi-zero-tuner.conf}
 if [ -z "${TUNER_CONF:-}" ] && [ ! -f "$CONF" ]; then
     CONF=/boot/pi-zero-tuner.conf
 fi
+CMDLINE=${TUNER_CMDLINE:-$(dirname "$CONF")/cmdline.txt}
 STATE=${TUNER_STATE_DIR:-/var/lib/pi-zero-tuner}
 HOSTS=${TUNER_HOSTS:-/etc/hosts}
 # 00- so it is read before any other drop-in: for sshd the first value
@@ -39,7 +45,18 @@ get() {  # get key -> value (INI; tolerant of spaces and CRLF line ends)
 }
 
 blank() {  # blank key: keep the "key =" line, drop its value
-    sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" "$CONF" && sync
+    # With a read-only root the boot partition seen here is a copy in
+    # memory; the card's own is mounted read-only under /media/root-ro.
+    real=/media/root-ro$(dirname "$CONF")
+    if [ -z "${TUNER_CONF:-}" ] && mountpoint -q "$real" &&
+        mount -o remount,rw "$real"; then
+        sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" \
+            "$real/$(basename "$CONF")"
+        sync
+        mount -o remount,ro "$real"
+    else
+        sed -i "s/^\([[:space:]]*$1[[:space:]]*=\).*/\1/" "$CONF" && sync
+    fi
 }
 
 mkdir -p "$STATE"
@@ -87,12 +104,20 @@ fi
 PASSWORD=$(get password)
 if [ -n "$PASSWORD" ] && [ -n "$LOGIN_USER" ]; then
     if printf '%s:%s\n' "$LOGIN_USER" "$PASSWORD" | chpasswd; then
+        # Kept in $STATE: on a read-only root, /etc/shadow starts over from
+        # the image on every boot.
+        (umask 077 && getent shadow "$LOGIN_USER" | cut -d: -f2 \
+            > "$STATE/password-hash")
         touch "$STATE/password-set"
         blank password
         log "password for $LOGIN_USER updated"
     else
         log "setting the password failed"
     fi
+elif [ -s "$STATE/password-hash" ] && [ -n "$LOGIN_USER" ]; then
+    hash=$(cat "$STATE/password-hash")
+    [ "$(getent shadow "$LOGIN_USER" | cut -d: -f2)" = "$hash" ] ||
+        usermod -p "$hash" "$LOGIN_USER"
 fi
 
 # --- SSH public key ------------------------------------------------------
@@ -127,12 +152,11 @@ else
     ssh_on=0
     log "SSH off (set password or ssh_authorized_key to enable)"
 fi
-# Only enabled or disabled when that changes anything: systemd then reloads
-# everything, which on a Zero W held up the boot for 40 s.
+# Started on every boot rather than enabled: on a read-only root that would
+# not last, and enabling makes systemd reload everything, which on a Zero W
+# held up the boot for 40 s. Disabled only when that changes anything.
 # --no-block: this unit is ordered before ssh.service.
 if [ "$ssh_on" = 1 ]; then
-    systemctl --quiet is-enabled ssh.service ||
-        systemctl enable ssh.service || true
     systemctl reload-or-restart --no-block ssh.service || true
 else
     for unit in ssh.service ssh.socket; do
@@ -143,3 +167,16 @@ else
 fi
 
 touch "$STATE/firstboot-done"
+
+# --- read-only root, from the second boot on ------------------------------
+# Only with the data partition (mounted on $STATE), which keeps what has to
+# stay; without one the root stays writable. The reboot waits for the rest
+# of the first boot, which makes the SSH host keys and the machine ID: a
+# unit cut short by it would not run again.
+if [ "$first_boot" = 1 ] && mountpoint -q "$STATE" &&
+    ! grep -q "overlayroot=" "$CMDLINE"; then
+    sed -i '1s/^/overlayroot=tmpfs /' "$CMDLINE" && sync &&
+        log "rebooting with a read-only root" &&
+        systemd-run --quiet --no-block -p After=multi-user.target \
+            systemctl reboot
+fi

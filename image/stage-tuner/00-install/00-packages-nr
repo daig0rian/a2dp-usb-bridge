@@ -12,3 +12,4 @@ fonts-unifont
 alsa-utils
 libasound2-dev
 network-manager
+overlayroot

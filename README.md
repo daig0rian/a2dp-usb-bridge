@@ -48,7 +48,8 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
    `wifi_ssid` and `wifi_psk`. Wi-Fi is used for the radio and for SSH.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
 4. Connect the USB audio device to your amp, put the card in the Pi and
-   power it on. The first boot sets up the Wi-Fi and the host name.
+   power it on. The first boot sets up the Wi-Fi and the host name, then
+   restarts once by itself.
 5. Once it has started up, the radio plays. To play from your phone, choose
    `pi-zero-tuner` in its Bluetooth settings; no PIN is needed.
 
@@ -95,8 +96,13 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 | Left / right | Previous / next station | Previous / next track |
 | Press | Pause / resume | Play / pause |
 
-To power off, hold KEY3. When the screen goes dark, wait a few seconds and
-unplug the power. To turn it on again, plug the power back in. While it
+Unplugging the power to turn it off doesn't harm the SD card. The last
+station, the pairings and the Wi-Fi settings are kept. In the rare case that
+the area keeping them is damaged, they go back to the defaults: write
+`wifi_psk` in the config file again, and pair the phone again.
+
+You can also power off by holding KEY3. When the screen goes dark, wait a
+few seconds and unplug the power. To turn it on again, plug the power back in. While it
 starts up and shuts down, the screen shows the Linux console, so you can see
 how far along it is.
 
@@ -220,6 +226,7 @@ Internet radio
 | `app/radio.py` | Station list from SomaFM; controls mpv |
 | `alsa/pcm_a2dptap.c` | ALSA plugin that copies the playing sound for the screen and passes it on unchanged |
 | `image/stage-tuner/00-install/files/install.sh` | Installs everything. Both the image build and `deploy.sh` run it |
+| `image/stage-tuner/00-install/files/pi-zero-tuner-data.sh` | Makes, checks and mounts the data partition |
 | `case/` | The case |
 
 - Sound goes straight to ALSA, without PulseAudio or PipeWire, which keeps
@@ -231,6 +238,11 @@ Internet radio
   out of the way of playback. `systemctl list-unit-files --state=masked`
   lists them, and `sudo systemctl unmask <name>` brings one back from the
   next boot.
+- From the second boot on, the root file system and the boot partition are
+  read-only (Raspberry Pi OS's overlayroot). Writes go to RAM and are gone
+  after a restart. The last station, the pairings and the Wi-Fi settings
+  are kept on a data partition (label `tunerdata`, 256 MiB), which the first
+  boot makes right after the root partition.
 
 ### Try a change on the device
 
@@ -242,29 +254,42 @@ first (see [Settings](#settings)).
 ```sh
 ./deploy.sh                    # to pi@pi-zero-tuner.local
 ./deploy.sh pi@192.168.1.20    # to another address
+./deploy.sh --keep             # write to the SD card and restart
 ```
 
-Playback stops when it runs. After a change to the boot configuration (such
-as `config-tuner.txt`), restart the device. On Windows, run it in Git Bash.
+Changes sent with `deploy.sh` last until the next restart. To keep them,
+use `./deploy.sh --keep`, which writes them to the SD card and restarts.
+Changes to the boot configuration (such as `config-tuner.txt`) sent with
+`--keep` take effect after that restart. On a device from an older image,
+whose root isn't read-only, both write to the SD card.
+
+Playback stops for a moment when it runs. On Windows, run it in Git Bash.
 
 It asks for `pi`'s password each time. To skip that, run the following once
-on the device. Anyone who can log in as `pi` then has full admin rights, so
-do this only on a device used for development.
+on the device, then restart. It writes through `overlayroot-chroot` so that
+it stays on the read-only root. Anyone who can log in as `pi` then has full
+admin rights, so do this only on a device used for development.
 
 ```sh
-echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/tuner-dev
+echo 'pi ALL=(ALL) NOPASSWD: ALL' | sudo overlayroot-chroot tee /etc/sudoers.d/tuner-dev
 ```
 
-To undo it, run `sudo rm /etc/sudoers.d/tuner-dev`.
+To undo it, run `sudo overlayroot-chroot rm /etc/sudoers.d/tuner-dev`.
+
+To try things without the read-only root, open `cmdline.txt` on the boot
+partition on a PC, remove `overlayroot=tmpfs ` at its start, and boot. Add
+it back to undo.
 
 ### Build the image
 
 `deploy.sh` is enough for most changes. Build an image for a release, or
-for what only an image can test: the first boot and `01-run.sh`.
+for what only an image can test: the first boot, the data partition and
+`01-run.sh`.
 
 Push a `v*` tag, and GitHub Actions (`.github/workflows/build-image.yml`)
 builds the image with pi-gen (`master` branch, 32-bit) in Docker and
-attaches the `.img.xz` to the release.
+attaches the `.img.xz` to the release. A tag with a `-`, such as
+`v1.1.0-rc.1`, makes a pre-release for testing.
 
 To build locally, follow the steps in the workflow: put `image/config` and
 `image/stage-tuner` in a pi-gen clone, copy `app/`, `alsa/` and `systemd/`

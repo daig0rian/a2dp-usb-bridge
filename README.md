@@ -58,11 +58,14 @@ phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 
 ### The ports at the back
 
-![The back of the case, with a cable in each of its two micro USB ports](images/back.jpg)
+| The case, from the back | The stacked case, from the front |
+|---|---|
+| ![The back of the case, with a cable in each of its two micro USB ports](images/back.jpg) | ![The stacked case, with a cable in each of the two micro USB ports at its back](images/stack.jpg) |
 
-In the case, the board's USB and PWR IN labels are hidden. Seen from the
-back, the left port is USB, for the USB audio device, and the right one is
-PWR IN, for the power. The stacked case is the same.
+In the case, the board's USB and PWR IN labels are hidden. Of the two
+ports, the one nearer the end of the case is PWR IN, for the power, and the
+other is USB, for the USB audio device. Seen from the back, USB is on the
+left and PWR IN on the right.
 
 ### Settings
 

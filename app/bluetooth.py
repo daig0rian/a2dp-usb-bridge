@@ -8,8 +8,9 @@ move SBC-decoded audio to the USB DAC. This module only does:
   * adapter setup: alias, discoverable, pairable;
   * AVRCP: read MediaPlayer1 Track metadata (Title/Artist/Status) for
     the LCD and send Play/Pause/Next/Previous back to the phone;
-  * connect the phone used last, at start-up and when Bluetooth is
-    chosen; disconnect it when another source is chosen; tell main.py
+  * connect the phone used last when Bluetooth is chosen (the app
+    starts with the radio); disconnect it when another source is
+    chosen; tell main.py
     when a phone connects by itself (see chosen_on_phone);
   * reconnect the phone when BlueALSA has lost its audio (see
     _check_audio_path).
@@ -145,8 +146,8 @@ class Bluetooth:
         # Paired phones. Until BlueZ is up, which takes a while at boot,
         # the one used last is taken to be still paired.
         self._phones = {self._phone} if self._phone else set()
-        self.connecting = _DBUS  # connecting a phone, or about to
-        self._wanted = True     # Bluetooth is the source chosen
+        self.connecting = False  # connecting a phone, or about to
+        self._wanted = False    # Bluetooth is the source chosen
         self._called = False    # connected from here: check the codec
         self._dropping = set()  # devices being disconnected from here
         self._calling = None    # device being connected from here

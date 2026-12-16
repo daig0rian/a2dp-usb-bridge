@@ -9,9 +9,8 @@ needed, and takes your phone's music over Bluetooth too.
 <!-- Photo of the device in use goes here. -->
 
 Write the image to an SD card, put your Wi-Fi details in a text file on it,
-connect it to your amp and power on. Press a key, and the radio plays.
-To play from your phone instead, choose `pi-zero-tuner` in its Bluetooth
-settings.
+connect it to your amp and power on, and the radio plays. To play from your
+phone instead, choose `pi-zero-tuner` in its Bluetooth settings.
 
 ## Features
 
@@ -50,7 +49,7 @@ settings.
    To use SSH, also fill in `password` or `ssh_authorized_key`.
 4. Connect the USB audio device to your amp, put the card in the Pi and
    power it on. The first boot sets up the Wi-Fi and the host name.
-5. Press KEY2, and the radio plays. To play from your phone, choose
+5. Once it has started up, the radio plays. To play from your phone, choose
    `pi-zero-tuner` in its Bluetooth settings; no PIN is needed.
 
 ### Settings
@@ -106,10 +105,11 @@ All channels of [SomaFM](https://somafm.com/), ad-free internet radio from
 San Francisco (51 in December 2026). The list is fetched from SomaFM at
 start-up, so new and seasonal channels appear by themselves; if it can't be
 fetched, the list in `app/radio.py` is used. Streams are 128 kbps MP3, and
-a stream that drops is reconnected through the next server.
+a stream that drops is reconnected through the next server. If the network
+goes down, it keeps trying, and plays again once the network is back.
 
-The radio starts with the station that was selected when the device was
-last powered off with KEY3.
+When it is powered on, the radio plays the station played last, also when
+the power was cut without KEY3.
 
 ### Bluetooth
 
@@ -118,9 +118,9 @@ Stop pauses the phone and disconnects it, so its sound comes out of the
 phone again; KEY1 connects it again. Connecting from the phone while on the
 radio or Stop switches to Bluetooth mode.
 
-From the second time on, the bridge connects to the phone used last when it
-is powered on. If the phone wasn't nearby, press KEY1 or connect from the
-phone.
+When it is powered on, the radio plays and no phone is connected. To play
+from the phone, press KEY1, which connects the phone used last, or connect
+from the phone.
 
 Only audio (A2DP and AVRCP) is accepted; other connection requests are
 refused. As with any Bluetooth speaker, anyone nearby can pair and play.

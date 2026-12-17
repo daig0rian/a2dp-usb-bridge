@@ -98,12 +98,8 @@ case is PWR IN, the other is USB.
 | [Right-angle case](case/docs/right-angle.md) | [Stacked case](case/docs/stacked.md) |
 |---|---|
 | ![The right-angle case, assembled](case/images/assembly.png) | ![The stacked case, assembled](case/images/stack_assembly.png) |
-| For a Pi Zero W, which comes without a header: solder on a right-angle header (Akizuki Denshi PH-2x20RG) | For a Pi Zero WH, whose header is already on |
-| Screen on the front, cables at the back. 70 × 47.6 × 39.5 mm | Lies flat, screen on top. 70 × 35 × 24 mm |
-| About 2 h and 35 g of PLA | About 1 h and 19 g of PLA |
 
-Designed in OpenSCAD, printed without supports. Parts, printing and
-assembly: [case/README.md](case/README.md).
+Which one to pick, printing and assembly: [case/README.md](case/README.md).
 
 ## Limitations
 

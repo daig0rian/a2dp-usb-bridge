@@ -25,7 +25,7 @@ In Akihabara (December 2026):
 | Part | Shop | Item | Price |
 |---|---|---|---|
 | Screws | Akizuki Denshi | Tapping screw 2.2×5.5, code 110223, 50 in a pack | ¥100 incl. tax |
-| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 |
+| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 incl. tax |
 
 ## Print
 

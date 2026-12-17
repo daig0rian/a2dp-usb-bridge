@@ -27,8 +27,8 @@ In Akihabara (December 2026):
 | Part | Shop | Item | Price |
 |---|---|---|---|
 | Right-angle header | Akizuki Denshi | Pin header (male, right-angle) 2×40 (80P), code 100148 | ¥100 incl. tax |
-| Countersunk screws | Sengoku Densho | Iron tapping screw A1, countersunk, 2×8 | ¥30 each before tax, in the shop |
-| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 |
+| Countersunk screws | Sengoku Densho | Iron tapping screw A1, countersunk, 2×8 | ¥30 each incl. tax, in the shop |
+| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 incl. tax |
 
 ## Print
 

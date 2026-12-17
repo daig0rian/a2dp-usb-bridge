@@ -65,8 +65,8 @@ hdr_engage   = hdr_insul + hdr_pin_up - (stack_gap - hat_socket_h);
 screw_d     = 2.2;   // nominal (thread) diameter
 screw_len   = 5.5;   // under the head
 screw_head  = [4.2, 1.8];   // pan head: diameter, height (room left between the boards)
-screw_pilot = 1.8;   // pilot hole for screw_d in PLA / PETG
-screw_test_pilots = [1.6, 1.7, 1.8, 1.9, 2.0];   // 1..5 notches
+screw_pilot = 2.0;   // pilot hole for screw_d in PLA / PETG
+screw_test_pilots = [1.8, 1.9, 2.0, 2.1, 2.2];   // 1..5 notches
 screw_engage = 3.0;  // shortest thread length wanted in the plastic
 screw_skin  = 0.8;   // plastic left in front of a screw's tip
 assert(screw_d <= board_hole_d - 0.2, "screws too thick for the boards' mounting holes");
@@ -208,8 +208,10 @@ module base() {
                 outside(0, seam_z, bot = true);
                 inside(floor_t, seam_z + 1);
             }
-            for (h = holes) translate([h[0], h[1], floor_t - 0.01])
+            for (h = holes) translate([h[0], h[1], floor_t - 0.01]) {
                 cylinder(d = standoff_d, h = standoff_h + 0.01);
+                root_fillet(standoff_d, boss_fillet);
+            }
             tongue();
         }
         // pilot holes for the Pi's screws, in the standoffs
@@ -234,7 +236,7 @@ module lid() {
                 outside(seam_z, top_z, top = true);
                 inside(seam_z - 1, under_z);
             }
-            on_hat() panel_inside();   // posts the HAT is screwed to, bezel
+            on_hat() { panel_inside(); post_fillets(); }   // posts the HAT is screwed to, bezel
         }
         on_hat() {
             panel_cuts();

@@ -16,11 +16,22 @@ the same as with the HAT stacked on the Pi.
 ## What you need
 
 - The printed parts below
-- A 2×20 male right-angle header: Akizuki Denshi PH-2x20RG. The case is
+- A 2×20 male right-angle header: Useconn PH-2x20RG. The case is
   designed around it. A longer one cut down to 20 columns also works
-- Pointed self-tapping screws, 2 mm × 8 mm: 8 pan head (head 4 mm across
-  or less) and 4 countersunk (head about 3.8 mm across)
+- 8 pointed self-tapping pan head screws, 2.2 mm × 5.5 mm, the head no
+  more than 4.2 mm across and 1.8 mm high
+- 4 pointed self-tapping countersunk screws, 2 mm × 8 mm, the head about
+  3.8 mm across
 - 4 stick-on rubber feet, about 8–10 mm across
+
+In Akihabara (December 2026):
+
+| Part | Shop | Item | Price |
+|---|---|---|---|
+| Right-angle header | Akizuki Denshi | Pin header (male, right-angle) 2×40 (80P), code 100148 | ¥100 incl. tax |
+| Pan head screws | Akizuki Denshi | Tapping screw 2.2×5.5, code 110223, 50 in a pack | ¥100 incl. tax |
+| Countersunk screws | Sengoku Densho | Iron tapping screw A1, countersunk, 2×8 | ¥30 each incl. tax, in the shop |
+| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 incl. tax |
 
 ## Print
 
@@ -32,7 +43,6 @@ the same as with the HAT stacked on the Pi.
 | Cover | `stl/cover.stl` | 1 h 3 min | 19.8 g |
 | Keys ×3 | `stl/keys.stl` | 4 min | 0.5 g |
 | Joystick cap | `stl/joycap.stl` | 2 min | 0.2 g |
-| Spacers ×8 | `stl/spacers.stl` | 3 min | 0.4 g |
 | Test: screw holes | `stl/screw_test.stl` | 8 min | 1.6 g |
 | Test: fit | `stl/fit_test.stl` | 8 min | 2.5 g |
 | Test: joystick cap ×5 | `stl/joycap_test.stl` | 6 min | 1.1 g |
@@ -66,9 +76,8 @@ If they are off, the tray won't close.
 2. Screen down, slide the HAT in through the cover's open bottom, the edge
    without the socket first, about 3 mm above the front panel. Once it is
    in, lower it onto the posts. It doesn't go in from the back.
-3. Screw the HAT to the posts with 4 pan head screws, a spacer under each
-   head. Without the spacers, the screws come through the front. Stop when
-   the screw stops, or the hole strips.
+3. Screw the HAT to the posts with 4 pan head screws. Stop when the
+   screw stops, or the hole strips.
 4. Take out the microSD card. Screw the Pi onto the tray, component side
    up, the same way. Its micro USB ports line up with the holes in the
    back.

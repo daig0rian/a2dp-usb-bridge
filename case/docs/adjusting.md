@@ -19,8 +19,8 @@ case's STLs have.
 
 | Notches | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| `screw_test`: `screw_pilot` | 1.4 | 1.5 | **1.6** | 1.7 | 1.8 |
-| `stack_screw_test`: `screw_pilot` | 1.6 | 1.7 | **1.8** | 1.9 | 2.0 |
+| `screw_test`: `screw_pilot` | 1.8 | 1.9 | **2.0** | 2.1 | 2.2 |
+| `stack_screw_test`: `screw_pilot` | 1.8 | 1.9 | **2.0** | 2.1 | 2.2 |
 | `joycap_test`: `joycap_fit` | −0.05 | 0 | **0.05** | 0.10 | 0.15 |
 
 If another size fits better, set it and rebuild the parts with the holes:
@@ -46,7 +46,7 @@ joystick cap for `joycap_fit`.
 | The window or holes are in the wrong place | `win_c`, `joy_hole_off`, `key_x`, `key_ys` |
 | A USB plug doesn't fit | Raise `usb_margin` (default 0.6) |
 | You want HDMI | `hdmi_opening = true` |
-| Other screw lengths | `screw_len` (right-angle: also `hat_spacer`) |
+| Other screw lengths | `screw_len` |
 
 The HAT's heights are in `hat.scad` and apply to both cases. They were
 measured with calipers from the top of the HAT's board, at rest:
@@ -73,7 +73,7 @@ openscad -o stl/tray.stl -D 'part="tray"' -D 'hat_reach=7.8' tuner_case.scad
 
 | Case | Parts |
 |---|---|
-| Right-angle (`tuner_case.scad`) | `tray`, `cover`, `keys`, `joycap`, `joycap_test`, `spacers`, `screw_test`, `fit_test` |
+| Right-angle (`tuner_case.scad`) | `tray`, `cover`, `keys`, `joycap`, `joycap_test`, `screw_test`, `fit_test` |
 | Stacked (`stack_case.scad`) | `base`, `lid`, `screw_test` (saved as `stack_*.stl`) |
 
 `./build.sh` rebuilds every STL and image of both cases. It first checks

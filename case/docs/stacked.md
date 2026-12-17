@@ -20,6 +20,13 @@ the lid plugs the HAT onto the Pi, and the header holds the lid shut.
   more than 4.2 mm across and 1.8 mm high
 - Optional: 4 stick-on rubber feet
 
+In Akihabara (December 2026):
+
+| Part | Shop | Item | Price |
+|---|---|---|---|
+| Screws | Akizuki Denshi | Tapping screw 2.2×5.5, code 110223, 50 in a pack | ¥100 incl. tax |
+| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 incl. tax |
+
 ## Print
 
 ![All the printed parts](../images/stack_plate.png)

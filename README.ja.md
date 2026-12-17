@@ -79,14 +79,14 @@ boot パーティションの `pi-zero-tuner.conf` の項目です。
 
 ## ケース
 
-| ケース | スタック型ケース |
+| [Ｌ型ケース](case/docs/right-angle.ja.md) | [スタック型ケース](case/docs/stacked.ja.md) |
 |---|---|
-| ![ケースの組み立て図](case/images/assembly.png) | ![スタック型ケースの組み立て図](case/images/stack_assembly.png) |
+| ![Ｌ型ケースの組み立て図](case/images/assembly.png) | ![スタック型ケースの組み立て図](case/images/stack_assembly.png) |
 | ピンヘッダのない Pi Zero W 用。Ｌ型ピンヘッダ（秋月電子 PH-2x20RG）をはんだ付けする | ピンヘッダ付きの Pi Zero WH 用。そのまま使う |
 | 正面に画面、背面にケーブル。70 × 47.6 × 39.5 mm | 画面を上にして平らに置く。70 × 35 × 24 mm |
 | PLA で約2時間・35 g | PLA で約1時間・19 g |
 
-OpenSCAD で設計しており、サポートなしで印刷できます。部品、印刷設定、組み立ては [case/README.md](case/README.md) と [case/README.stack.md](case/README.stack.md) にあります。
+OpenSCAD で設計しており、サポートなしで印刷できます。部品、印刷、組み立ては [case/README.ja.md](case/README.ja.md) にあります。
 
 ## 既知の制限
 

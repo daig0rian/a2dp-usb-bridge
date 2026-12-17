@@ -54,7 +54,7 @@ include <hat.scad>
 // The right-angle header: Akizuki's 2x20 one (Useconn PH-2x20RG, drawing
 // PH-2xXXRG), its insulator lying on the Pi's top face, the pins pointing
 // out past the Pi's edge. It sets where the HAT goes (hat_reach and
-// hat_drop below); check those on the real boards (see case/README.md).
+// hat_drop below); check those on the real boards (see case/docs/right-angle.md).
 hdr_body      = [2.54, 5.0];  // insulator: along the pins, height off the Pi
 hdr_pin_out   = 6.0;   // mating pins past the insulator
 hdr_tail_back = 3.9;   // insulator's mating face -> the near row of tails

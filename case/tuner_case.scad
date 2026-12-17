@@ -51,7 +51,7 @@ part = "assembly";
 include <hat.scad>
 
 /* ---------- the right-angle header ---------- */
-// The right-angle header: Akizuki's 2x20 one (Useconn PH-2x20RG, drawing
+// The right-angle header: a 2x20 one (Useconn PH-2x20RG, drawing
 // PH-2xXXRG), its insulator lying on the Pi's top face, the pins pointing
 // out past the Pi's edge. It sets where the HAT goes (hat_reach and
 // hat_drop below); check those on the real boards (see case/docs/right-angle.md).

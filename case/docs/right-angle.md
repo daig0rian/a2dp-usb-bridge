@@ -16,7 +16,7 @@ the same as with the HAT stacked on the Pi.
 ## What you need
 
 - The printed parts below
-- A 2×20 male right-angle header: Akizuki Denshi PH-2x20RG. The case is
+- A 2×20 male right-angle header: Useconn PH-2x20RG. The case is
   designed around it. A longer one cut down to 20 columns also works
 - Pointed self-tapping screws, 2 mm × 8 mm: 8 pan head (head 4 mm across
   or less) and 4 countersunk (head about 3.8 mm across)

@@ -22,6 +22,14 @@ the same as with the HAT stacked on the Pi.
   or less) and 4 countersunk (head about 3.8 mm across)
 - 4 stick-on rubber feet, about 8–10 mm across
 
+In Akihabara (December 2026):
+
+| Part | Shop | Item | Price |
+|---|---|---|---|
+| Right-angle header | Akizuki Denshi | Pin header (male, right-angle) 2×40 (80P), code 100148 | ¥100 incl. tax |
+| Countersunk screws | Sengoku Densho | Iron tapping screw A1, countersunk, 2×8 | ¥30 each before tax, in the shop |
+| Rubber feet | Sengoku Densho | Stick-on rubber feet B8-4 (8 mm across, 3.5 mm high, 10 in a pack) | ¥150 |
+
 ## Print
 
 ![All the printed parts](../images/plate.png)

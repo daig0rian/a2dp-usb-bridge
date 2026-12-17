@@ -15,7 +15,7 @@
 // HAT feature positions were taken from PiSugar's "1.3inch_lcd_cap"
 // (https://github.com/PiSugar/pisugar-case-pihat-cap, GPL-3.0) by
 // sectioning its STL; the HAT's heights were measured on a real HAT. See
-// case/README.md.
+// case/docs/adjusting.md.
 
 /* ---------- print fit ---------- */
 clr        = 0.3;   // sliding clearance (key holes)

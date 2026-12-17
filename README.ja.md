@@ -79,6 +79,8 @@ boot パーティションの `pi-zero-tuner.conf` の項目です。
 
 ## ケース
 
+3Dプリンタで印刷できます。
+
 | [Ｌ型ケース](case/docs/right-angle.ja.md) | [スタック型ケース](case/docs/stacked.ja.md) |
 |---|---|
 | ![Ｌ型ケースの組み立て図](case/images/assembly.png) | ![スタック型ケースの組み立て図](case/images/stack_assembly.png) |

@@ -24,7 +24,7 @@ Raspberry Pi Zero W + Waveshare LCD HAT で作る、アンプにつなぐ90年�
 - microSD カードと micro USB の電源
 - ケース（任意。[ケース](#ケース)を参照）
 
-## 入れ方
+## インストール方法
 
 1. [Releases](https://github.com/daig0rian/pi-zero-tuner/releases/latest) から `*-pi-zero-tuner.img.xz` をダウンロードします。
 2. Raspberry Pi Imager で microSD カードに書き込みます。Imager の「OS のカスタマイズ」は使いません。

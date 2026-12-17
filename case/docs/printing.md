@@ -14,7 +14,7 @@ Prusament PLA.
 | Perimeters | **3**, for strong 2 mm walls |
 | Infill | 15% (default) |
 | Supports | None |
-| Brim | About 3 mm for the keys, the joystick caps and the spacers, which stand on a small area. None for the rest |
+| Brim | About 3 mm for the keys and the joystick caps, which stand on a small area. None for the rest |
 
 - The STLs are already in print orientation. Don't turn them.
 - On a MINI without input shaper, use Original Prusa MINI & MINI+ and

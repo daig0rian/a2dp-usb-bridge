@@ -31,7 +31,7 @@ stl() {   # scad file part
     echo "== $2"
     openscad -o "stl/$2.stl" -D "part=\"$3\"" "$1"
 }
-for p in tray cover keys joycap joycap_test spacers screw_test fit_test; do
+for p in tray cover keys joycap joycap_test screw_test fit_test; do
     stl tuner_case.scad "$p" "$p"
 done
 # the stacked case's own parts (its keys, joystick cap and fit test plate

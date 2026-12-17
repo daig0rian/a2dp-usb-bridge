@@ -16,8 +16,8 @@
 
 | 刻み目 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| `screw_test`：`screw_pilot` | 1.4 | 1.5 | **1.6** | 1.7 | 1.8 |
-| `stack_screw_test`：`screw_pilot` | 1.6 | 1.7 | **1.8** | 1.9 | 2.0 |
+| `screw_test`：`screw_pilot` | 1.8 | 1.9 | **2.0** | 2.1 | 2.2 |
+| `stack_screw_test`：`screw_pilot` | 1.8 | 1.9 | **2.0** | 2.1 | 2.2 |
 | `joycap_test`：`joycap_fit` | −0.05 | 0 | **0.05** | 0.10 | 0.15 |
 
 ほかの大きさが合ったら、その値にして穴のあるパーツを作り直します。`screw_pilot` ならトレイとカバー（スタック型は器と蓋）、`joycap_fit` ならジョイスティックキャップです。
@@ -41,7 +41,7 @@
 | 窓や穴の位置がずれている | `win_c`、`joy_hole_off`、`key_x`、`key_ys` |
 | USB のプラグが入らない | `usb_margin`（既定 0.6）を増やす |
 | HDMI を使いたい | `hdmi_opening = true` |
-| 別の長さのねじを使いたい | `screw_len`（Ｌ型は `hat_spacer` も） |
+| 別の長さのねじを使いたい | `screw_len` |
 
 HAT 側の高さは `hat.scad` にあり、両方のケースに効きます。HAT の基板の上面から、押していない状態でノギスで測った値です。
 
@@ -64,7 +64,7 @@ openscad -o stl/tray.stl -D 'part="tray"' -D 'hat_reach=7.8' tuner_case.scad
 
 | ケース | パーツ |
 |---|---|
-| Ｌ型（`tuner_case.scad`） | `tray`、`cover`、`keys`、`joycap`、`joycap_test`、`spacers`、`screw_test`、`fit_test` |
+| Ｌ型（`tuner_case.scad`） | `tray`、`cover`、`keys`、`joycap`、`joycap_test`、`screw_test`、`fit_test` |
 | スタック型（`stack_case.scad`） | `base`、`lid`、`screw_test`（`stack_*.stl` として保存） |
 
 `./build.sh` は両方のケースのすべての STL と画像を作り直します。先に、パーツが基板に食い込んでいないか、基板を入れる経路をふさいでいないかを調べ、問題があれば止まります。OpenSCAD 2021.01 以降が必要で、画面のない環境で画像を作るには `xvfb-run` も必要です。

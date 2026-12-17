@@ -41,6 +41,9 @@ board_hole_d = 2.75;               // mounting holes, Pi and HAT
 top_above_hat = 5.4;   // front panel outer face above the HAT PCB top
 plate_t       = 1.6;   // front panel
 post_d        = 4.5;
+// Fillets round the roots of the posts and the standoffs, so the layers
+// there do not split off when the screws go in.
+boss_fillet   = 1.5;
 
 // The HAT's features. The cap's drawing (and the first version of the
 // case) had them turned 180 degrees round against the header; these are
@@ -162,6 +165,22 @@ module panel_inside() {
     translate([win_c[0] - win[0] / 2 - bezel_w, win_c[1] - win[1] / 2 - bezel_w, bezel_w0])
         cube([win[0] + 2 * bezel_w, win[1] + 2 * bezel_w, under_w - bezel_w0 + 0.01]);
 }
+// fillets round the posts' roots, at the panel's inner face, cut back
+// round the keys' flanges
+module post_fillets() difference() {
+    for (h = holes) translate([h[0], h[1], under_w + 0.01])
+        mirror([0, 0, 1]) root_fillet(post_d, boss_fillet);
+    for (y = key_ys)
+        translate([key_x - key_flange[0] / 2 - clr, y - key_flange[1] / 2 - clr, hat_top])
+            cube([key_flange[0] + 2 * clr, key_flange[1] + 2 * clr, under_w]);
+}
+// a fillet of radius r round the root of a boss of diameter d standing up
+// from z = 0
+module root_fillet(d, r) rotate_extrude() difference() {
+    translate([d / 2 - 0.01, -0.01]) square([r + 0.01, r + 0.01]);
+    translate([d / 2 + r, r]) circle(r = r);
+}
+
 // and the openings through it: LCD window, joystick, keys
 module panel_cuts() {
     window_cut();
